@@ -21,7 +21,7 @@ except ImportError:  # unittest discover -s tests: модули верхнего
 
 from zsettings import wallpaper  # noqa: E402
 
-DEFAULT = "wallpapers/japanese-night-village.1920x1080.mp4"
+DEFAULT = "wallpapers/zephyrine-default.mp4"
 FAKE_FFMPEG = '#!/bin/sh\necho "ffmpeg $@" >> "$ZS_LOG"\nfor last; do :; done\nprintf JPEG > "$last"\n'
 
 
@@ -237,9 +237,9 @@ class CliTests(WallpaperCase):
         code, r = self.run_cli("wallpaper", "list")
         self.assertEqual(code, 0)
         self.assertEqual([i["rel"] for i in r["items"]],
-                         ["wallpapers/b.mp4", DEFAULT, "wallpapers/sub/c.png"])
+                         ["wallpapers/b.mp4", "wallpapers/sub/c.png", DEFAULT])
         self.assertEqual([i["desktop"] for i in r["items"]], [True, False, False])
-        self.assertEqual([i["kind"] for i in r["items"]], ["video", "video", "image"])
+        self.assertEqual([i["kind"] for i in r["items"]], ["video", "image", "video"])
         self.assertEqual(r["items"][0]["value"], "wallpapers/b.mp4")
         for i in r["items"]:
             self.assertTrue(os.path.isfile(i["thumb"]), i)
@@ -248,7 +248,7 @@ class CliTests(WallpaperCase):
         self.assertEqual(n, 3)
         self.assertIn("scale=320:-2", self.calls()[0])
         self.assertIn("-ss 2", self.calls()[0])          # видео: кадр с 2-й секунды
-        self.assertNotIn("-ss", self.calls()[2])          # картинка: без seek
+        self.assertNotIn("-ss", self.calls()[1])          # картинка: без seek
         self.run_cli("wallpaper", "list")
         self.assertEqual(len([c for c in self.calls() if c.startswith("ffmpeg")]), n)  # из кэша
 

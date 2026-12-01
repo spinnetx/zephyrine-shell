@@ -17,12 +17,12 @@ if [ ! -f "$VIDEO" ]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     if [ -n "${ZEPHYRINE_DEFAULT_WALLPAPER:-}" ] && [ -f "$ZEPHYRINE_DEFAULT_WALLPAPER" ]; then
         VIDEO="$ZEPHYRINE_DEFAULT_WALLPAPER"
-    elif [ -f "$SCRIPT_DIR/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-        VIDEO="$SCRIPT_DIR/wallpapers/japanese-night-village.1920x1080.mp4"
-    elif [ -f "$SCRIPT_DIR/assets/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-        VIDEO="$SCRIPT_DIR/assets/wallpapers/japanese-night-village.1920x1080.mp4"
-    elif [ -f "/usr/share/zephyrine/assets/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-        VIDEO="/usr/share/zephyrine/assets/wallpapers/japanese-night-village.1920x1080.mp4"
+    elif [ -f "$SCRIPT_DIR/wallpapers/zephyrine-default.mp4" ]; then
+        VIDEO="$SCRIPT_DIR/wallpapers/zephyrine-default.mp4"
+    elif [ -f "$SCRIPT_DIR/assets/wallpapers/zephyrine-default.mp4" ]; then
+        VIDEO="$SCRIPT_DIR/assets/wallpapers/zephyrine-default.mp4"
+    elif [ -f "/usr/share/zephyrine/assets/wallpapers/zephyrine-default.mp4" ]; then
+        VIDEO="/usr/share/zephyrine/assets/wallpapers/zephyrine-default.mp4"
     fi
 fi
 SOCK="${XDG_RUNTIME_DIR:-/tmp}/lock-video.sock"

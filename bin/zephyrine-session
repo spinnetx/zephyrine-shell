@@ -32,7 +32,7 @@ if [ -z "${ZEPHYRINE_DIR:-}" ]; then
 fi
 
 export ZEPHYRINE_QS_DIR="${ZEPHYRINE_QS_DIR:-${ZEPHYRINE_DIR}/quickshell}"
-export ZEPHYRINE_DEFAULT_WALLPAPER="${ZEPHYRINE_DEFAULT_WALLPAPER:-${ZEPHYRINE_DIR}/assets/wallpapers/japanese-night-village.1920x1080.mp4}"
+export ZEPHYRINE_DEFAULT_WALLPAPER="${ZEPHYRINE_DEFAULT_WALLPAPER:-${ZEPHYRINE_DIR}/assets/wallpapers/zephyrine-default.mp4}"
 export PATH="/usr/lib/zephyrine/scripts:${HOME}/.local/bin:${ZEPHYRINE_DIR}/bin:${ZEPHYRINE_DIR}/scripts:$PATH"
 
 # 4. Симлинк quickshell конфигурации для пользователя

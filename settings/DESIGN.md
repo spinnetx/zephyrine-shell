@@ -698,7 +698,7 @@ if hl.plugin and hl.plugin.hyprglass then hl.plugin.hyprglass.config({ glass_opa
 | `appearance.icons.theme` | string, nullable (`null` = по режиму) | `null` | gtk settings.ini, qt6ct, gsettings (§3.11) | v1.1 |
 | `appearance.cursor.theme` / `.size` | string / integer 16–64 | Qogir / 24 | gtk settings.ini, gsettings, hypr (env), `hyprctl setcursor` (§3.11) | v1.1 |
 | `appearance.kittyOpacity` | number 0.5–1 | 0.70 | kitty.conf | v1.1 |
-| `appearance.wallpaper.desktop` | path | `wallpapers/japanese-night-village.1920x1080.mp4` | mpvpaper | v1.1 |
+| `appearance.wallpaper.desktop` | path | `wallpapers/zephyrine-default.mp4` | mpvpaper | v1.1 |
 | `appearance.wallpaper.lock` | path, nullable (`null` = как рабочий стол) | `null` | lock-with-video.sh | v1.1 |
 | `network.confirmDisruptive` | boolean | true | UI (подтверждения) | 2 |
 | `audio.volumeMax` / `audio.volumeStep` | number 1–1.5 / 0.01–0.1 | 1.0 / 0.05 | Config | 3 |

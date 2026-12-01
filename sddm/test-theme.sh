@@ -5,12 +5,12 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 THEME="$HERE/zephyrine"
-if [ -f "$HERE/../assets/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-    VIDEO="$HERE/../assets/wallpapers/japanese-night-village.1920x1080.mp4"
-elif [ -f "/usr/share/zephyrine/assets/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-    VIDEO="/usr/share/zephyrine/assets/wallpapers/japanese-night-village.1920x1080.mp4"
+if [ -f "$HERE/../assets/wallpapers/zephyrine-default.mp4" ]; then
+    VIDEO="$HERE/../assets/wallpapers/zephyrine-default.mp4"
+elif [ -f "/usr/share/zephyrine/assets/wallpapers/zephyrine-default.mp4" ]; then
+    VIDEO="/usr/share/zephyrine/assets/wallpapers/zephyrine-default.mp4"
 else
-    VIDEO="$HERE/../assets/wallpapers/japanese-night-village.1920x1080.mp4"
+    VIDEO="$HERE/../assets/wallpapers/zephyrine-default.mp4"
 fi
 
 # В тестовом режиме видео берётся из каталога темы — кладём dev-симлинк

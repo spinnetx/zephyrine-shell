@@ -155,6 +155,18 @@ make user-uninstall
 
 ---
 
+## Обои по умолчанию
+
+`assets/wallpapers/zephyrine-default.mp4` — собственный зацикленный градиент проекта, распространяется под лицензией MIT вместе с проектом. Его можно пересобрать:
+
+```bash
+sh tools/gen-wallpaper.sh assets/wallpapers/zephyrine-default.mp4
+```
+
+Своё видео или картинку можно выбрать в центре настроек. Прежний фон, [Japanese Night Village](https://motionbgs.com/japanese-night-village), в репозиторий не входит.
+
+---
+
 ## Лицензия
 
 Проект распространяется под лицензией [MIT](LICENSE).

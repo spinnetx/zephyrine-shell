@@ -50,7 +50,7 @@ hl.on("hyprland.start", function()
     -- hl.exec_cmd("bluemon")
 
     -- Обои рабочего стола: скрипт берёт файл из симлинка центра настроек (~/.local/state/zephyrine/wallpaper-desktop),
-    -- нет симлинка — прежнее japanese-night-village; mpvpaper внутри скрипта (exec), на всех мониторах.
+    -- нет симлинка — видео по умолчанию (zephyrine-default.mp4); mpvpaper внутри скрипта (exec), на всех мониторах.
     hl.exec_cmd("zephyrine-wallpaper-desktop")
     -- hl.exec_cmd("mpvpaper -l overlay -o \"no-audio --loop-playlist --hwdec=auto\" '*' \"$WALLPAPER\" &")
 

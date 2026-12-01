@@ -347,7 +347,7 @@
         },
         "appearance.wallpaper.desktop": {
             "type": "path",
-            "default": "wallpapers/japanese-night-village.1920x1080.mp4",
+            "default": "wallpapers/zephyrine-default.mp4",
             "relativeTo": "repo",
             "targets": [
                 "wallpaper"

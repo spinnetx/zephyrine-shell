@@ -8,12 +8,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FALLBACK=""
 if [ -n "${ZEPHYRINE_DEFAULT_WALLPAPER:-}" ] && [ -f "$ZEPHYRINE_DEFAULT_WALLPAPER" ]; then
     FALLBACK="$ZEPHYRINE_DEFAULT_WALLPAPER"
-elif [ -f "$SCRIPT_DIR/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-    FALLBACK="$SCRIPT_DIR/wallpapers/japanese-night-village.1920x1080.mp4"
-elif [ -f "$SCRIPT_DIR/assets/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-    FALLBACK="$SCRIPT_DIR/assets/wallpapers/japanese-night-village.1920x1080.mp4"
-elif [ -f "/usr/share/zephyrine/assets/wallpapers/japanese-night-village.1920x1080.mp4" ]; then
-    FALLBACK="/usr/share/zephyrine/assets/wallpapers/japanese-night-village.1920x1080.mp4"
+elif [ -f "$SCRIPT_DIR/wallpapers/zephyrine-default.mp4" ]; then
+    FALLBACK="$SCRIPT_DIR/wallpapers/zephyrine-default.mp4"
+elif [ -f "$SCRIPT_DIR/assets/wallpapers/zephyrine-default.mp4" ]; then
+    FALLBACK="$SCRIPT_DIR/assets/wallpapers/zephyrine-default.mp4"
+elif [ -f "/usr/share/zephyrine/assets/wallpapers/zephyrine-default.mp4" ]; then
+    FALLBACK="/usr/share/zephyrine/assets/wallpapers/zephyrine-default.mp4"
 fi
 
 LINK="${ZEPHYRINE_STATE:-$HOME/.local/state/zephyrine}/wallpaper-desktop"
