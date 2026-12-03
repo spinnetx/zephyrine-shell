@@ -213,7 +213,9 @@ def emit(values, ctx, paths=None):
     else:
         lines.append("-- Режим окон: тайловый (hypr.windowMode). Заголовки hyprbars только у плавающих окон")
         lines.append('hl.window_rule({ name = "default-floating-mode", enabled = false })')
-        lines.append('hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true })')
+        # Поле hyprbars:no_bar существует только при загруженном плагине hyprbars; без него Hyprland
+        # отвергает правило (configerrors) и весь settings.lua откатывается.
+        lines.append('if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true }) end')
     monitors_list = values.get("display.monitors") or []
     if monitors_list:
         lines.append("-- Мониторы (display.monitors)")

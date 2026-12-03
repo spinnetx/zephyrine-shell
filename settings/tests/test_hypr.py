@@ -36,7 +36,7 @@ DEFAULT_TEXT = (
     "if hl.plugin and hl.plugin.hyprglass then hl.plugin.hyprglass.config({ glass_opacity = 0.7 }) end\n"
     "-- Режим окон: тайловый (hypr.windowMode). Заголовки hyprbars только у плавающих окон\n"
     'hl.window_rule({ name = "default-floating-mode", enabled = false })\n'
-    'hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true })\n'
+    'if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true }) end\n'
 )
 
 

@@ -1,7 +1,7 @@
 -- Мок Lua-API Hyprland для проверки конфигов без компоситора (DESIGN §8, S1.8).
 --
 -- Запуск:  lua mock_hl.lua [--plugin] [--set key=value ...] файл.lua [файл2.lua ...]
---   --plugin   создать hl.plugin.hyprglass (как после загрузки плагина); без флага плагина нет
+--   --plugin   создать hl.plugin.hyprglass и hl.plugin.hyprbars (как после загрузки плагинов); без флага плагинов нет
 --   файлы      выполняются по порядку в одном окружении (как dofile из hyprland.lua)
 -- Результат - ОДНА строка JSON на stdout (ключи отсортированы, вывод детерминирован):
 --   { "calls":  [ {"fn": "config", "args": [...]}, ... ],   -- каждый вызов hl.*(...), включая вложенные (dsp.exec_cmd)
@@ -142,6 +142,9 @@ if plugin_enabled then
                 calls[#calls + 1] = { fn = "plugin.hyprglass.config", args = { copy(tbl) } }
                 merge("plugin.hyprglass", tbl)
             end,
+        },
+        hyprbars = {
+            add_button = function(tbl) end,  -- кнопки заголовка на состояние не влияют
         },
     }
 else
