@@ -455,6 +455,27 @@
             "manageKey": "appearance.targets.firefox-content"
         },
         {
+            "id": "chrome-theme",
+            "kind": "template",
+            "stage": "v1",
+            "template": "templates/chrome/manifest.json.tmpl",
+            "output": "chrome/zephyrine-theme/manifest.json",
+            "deploy": "copy:~/.local/share/zephyrine/chrome-theme/manifest.json",
+            "reload": "none",
+            "restart": "полный перезапуск Chrome (распакованное расширение перечитывается при старте)",
+            "detect": {
+                "type": "command",
+                "name": "google-chrome"
+            },
+            "keys": [
+                "appearance.accent",
+                "appearance.mode"
+            ],
+            "golden": "tests/golden/chrome-theme/manifest.json",
+            "notes": "Тема-расширение Chrome (manifest v3, цвета [r,g,b]). Один раз загрузить вручную: chrome://extensions -> Режим разработчика -> Загрузить распакованное -> ~/.local/share/zephyrine/chrome-theme. Брендированный Chrome не поддерживает --load-extension.",
+            "manageKey": "appearance.targets.chrome-theme"
+        },
+        {
             "id": "kwrite",
             "kind": "template",
             "stage": "v1",

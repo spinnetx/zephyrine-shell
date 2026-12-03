@@ -43,7 +43,7 @@ Item {
     readonly property var targetNames: ({
         "quickshell": "Панель", "hypr": "Hyprland", "gtk3": "GTK 3", "gtk4": "GTK 4", "qt6ct": "Qt", "zed": "Zed",
         "kitty": "Kitty", "kitty-conf": "Kitty", "zathura": "Zathura", "obsidian": "Obsidian", "tb-css": "Thunderbird", "tb-theme": "Thunderbird",
-        "zen-chrome": "Zen", "zen-content": "Zen", "firefox-chrome": "Firefox", "firefox-content": "Firefox", "kwrite": "KWrite", "hyprlock": "Экран блокировки", "sddm": "Экран входа", "cursor": "Курсор (Hyprland)"
+        "zen-chrome": "Zen", "zen-content": "Zen", "firefox-chrome": "Firefox", "firefox-content": "Firefox", "kwrite": "KWrite", "chrome-theme": "Chrome", "hyprlock": "Экран блокировки", "sddm": "Экран входа", "cursor": "Курсор (Hyprland)"
     })
 
     property var local: ({})         // значения, отправленные в CLI, но ещё не подтверждённые файлом

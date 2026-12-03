@@ -32,7 +32,8 @@ Column {
         { label: "Obsidian", ids: ["obsidian"] },
         { label: "Thunderbird", ids: ["tb-css", "tb-theme"] },
         { label: "Zen Browser", ids: ["zen-chrome", "zen-content"] },
-        { label: "Firefox", ids: ["firefox-chrome", "firefox-content"] }
+        { label: "Firefox", ids: ["firefox-chrome", "firefox-content"] },
+        { label: "Google Chrome", ids: ["chrome-theme"] }
     ]
     readonly property var missingText: ({
         "not-installed": "не установлено",
