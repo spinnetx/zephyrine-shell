@@ -1,0 +1,108 @@
+/* Firefox в стиле оболочки Zephyrine (адаптация темы Zen Browser): палитра quickshell/scheme.json,
+ * акцент — primary, скругления {{ r.md }} px. Красится только chrome браузера; сайты не трогаются.
+ *
+ * В отличие от Zen, Firefox не умеет прозрачное окно на Wayland, поэтому поверхности непрозрачные
+ * (стекло оболочки передаётся тоном surfaceContainer). Нужен
+ * toolkit.legacyUserProfileCustomizations.stylesheets = true (user.js профиля) и полный перезапуск Firefox.
+ */
+
+:root {
+    color-scheme: {{ m.scheme }} !important;
+    --zp-bg: {{ c.background | hex }};
+    --zp-container: {{ c.surfaceContainer | hex }};
+    --zp-high: {{ c.surfaceContainerHigh | hex }};
+    --zp-highest: {{ c.surfaceContainerHighest | hex }};
+    --zp-fg: {{ c.onSurface | hex }};
+    --zp-fg-variant: {{ c.onSurfaceVariant | hex }};
+    --zp-outline: {{ c.outlineVariant | hex }};
+    --zp-primary: {{ c.primary | hex }};
+    --zp-on-primary: {{ c.onPrimary | hex }};
+
+    --lwt-accent-color: var(--zp-bg) !important;
+    --lwt-accent-color-inactive: var(--zp-bg) !important;
+    --lwt-text-color: var(--zp-fg) !important;
+    --toolbox-bgcolor: var(--zp-bg) !important;
+    --toolbox-bgcolor-inactive: var(--zp-bg) !important;
+    --toolbox-textcolor: var(--zp-fg) !important;
+    --toolbar-bgcolor: var(--zp-container) !important;
+    --toolbar-color: var(--zp-fg) !important;
+    --toolbar-field-background-color: var(--zp-high) !important;
+    --toolbar-field-color: var(--zp-fg) !important;
+    --toolbar-field-focus-background-color: var(--zp-highest) !important;
+    --toolbar-field-focus-color: var(--zp-fg) !important;
+    --toolbar-field-focus-border-color: var(--zp-primary) !important;
+    --toolbarbutton-hover-background: {{ c.surfaceContainerHighest | rgba:0.6 }} !important;
+    --toolbarbutton-active-background: {{ c.primary | rgba:0.22 }} !important;
+    --toolbarbutton-icon-fill: var(--zp-fg-variant) !important;
+    --toolbarbutton-icon-fill-attention: var(--zp-primary) !important;
+    --toolbarbutton-border-radius: {{ r.md | px }} !important;
+    --tab-selected-bgcolor: var(--zp-high) !important;
+    --tab-selected-textcolor: var(--zp-primary) !important;
+    --tab-border-radius: {{ r.md | px }} !important;
+    --tab-loading-fill: var(--zp-primary) !important;
+    --chrome-content-separator-color: var(--zp-outline) !important;
+    --urlbar-box-bgcolor: var(--zp-container) !important;
+    --urlbar-box-hover-bgcolor: var(--zp-highest) !important;
+    --urlbar-box-focus-bgcolor: var(--zp-high) !important;
+    --urlbar-box-text-color: var(--zp-fg) !important;
+    --focus-outline-color: var(--zp-primary) !important;
+    --color-accent-primary: var(--zp-primary) !important;
+    --button-primary-bgcolor: var(--zp-primary) !important;
+    --button-primary-color: var(--zp-on-primary) !important;
+    --button-primary-hover-bgcolor: {{ c.primaryLight | hex }} !important;
+    --arrowpanel-background: var(--zp-high) !important;
+    --arrowpanel-color: var(--zp-fg) !important;
+    --arrowpanel-border-color: var(--zp-outline) !important;
+    --arrowpanel-border-radius: {{ r.md | px }} !important;
+    --autocomplete-popup-background: var(--zp-high) !important;
+    --autocomplete-popup-color: var(--zp-fg) !important;
+    --autocomplete-popup-highlight-background: {{ c.primary | rgba:0.24 }} !important;
+    --autocomplete-popup-highlight-color: var(--zp-fg) !important;
+    --sidebar-background-color: var(--zp-container) !important;
+    --sidebar-text-color: var(--zp-fg) !important;
+    --sidebar-border-color: var(--zp-outline) !important;
+}
+
+#navigator-toolbox {
+    background-color: var(--zp-bg) !important;
+    border-bottom-color: var(--zp-outline) !important;
+}
+
+/* Вкладки, кнопки, адресная строка — пилюли */
+.tabbrowser-tab .tab-background,
+#urlbar-background,
+.urlbar-background,
+toolbarbutton,
+.toolbarbutton-1 {
+    border-radius: {{ r.md | px }} !important;
+}
+
+.tabbrowser-tab .tab-label,
+.tabbrowser-tab .tab-label-container {
+    color: var(--zp-fg) !important;
+}
+
+.tabbrowser-tab[selected] .tab-label {
+    color: var(--zp-primary) !important;
+}
+
+.tabbrowser-tab[selected] .tab-background {
+    background-color: var(--zp-high) !important;
+    box-shadow: inset 0 0 0 1px {{ c.primary | rgba:0.35 }} !important;
+}
+
+#urlbar[focused] #urlbar-background,
+#urlbar[open] #urlbar-background,
+#urlbar[focused] .urlbar-background,
+#urlbar[open] .urlbar-background {
+    border: 1px solid var(--zp-primary) !important;
+}
+
+/* Меню и панели плотные — читаемость над любым фоном */
+menupopup,
+panel {
+    --panel-background: var(--zp-high);
+    --panel-color: var(--zp-fg);
+    --panel-border-color: var(--zp-outline);
+    --panel-border-radius: {{ r.md | px }};
+}

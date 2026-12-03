@@ -31,9 +31,9 @@ ACTIONS = (
      ("exec", "zephyrine-lock"), None),
     ("torrents", "Торренты", ["SUPER + T"], set(), ("exec", "kitty --class torrents -e tremc"), None),
     ("shot-area", "Скриншот области", ["SUPER + CTRL + 4"], set(),
-     ("exec", 'grim -g "$(slurp)" -t ppm - | satty --filename - --fullscreen'), None),
+     ("exec", 'grim -g "$(slurp)" - | swappy -f -'), None),
     ("shot-full", "Скриншот экрана", ["SUPER + CTRL + 3"], set(),
-     ("exec", "grim -t ppm - | satty --filename - --fullscreen"), None),
+     ("exec", "grim - | swappy -f -"), None),
     ("close", "Закрыть окно", ["SUPER + C"], set(), ("raw", "hl.dsp.window.close()"), None),
     ("float", "Плавающее окно", ["SUPER + V"], set(), ("raw", 'hl.dsp.window.float({ action = "toggle" })'), None),
 )

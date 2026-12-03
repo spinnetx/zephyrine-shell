@@ -142,7 +142,7 @@ class Fixture(unittest.TestCase):
 
     def _make_bin(self):
         os.makedirs(self.bin)
-        for name in ("kitty", "qt6ct", "zeditor", "zathura", "pkill"):
+        for name in ("kitty", "qt6ct", "zeditor", "zathura", "kwrite", "pkill"):
             self._script(name, FAKE % name)
         self._script("hyprctl", FAKE % "hyprctl" + (
             'if [ "$1" = configerrors ] && [ -f "$ZS_CONFIGERRORS" ]; then\n'

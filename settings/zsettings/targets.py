@@ -49,14 +49,16 @@ RELOAD_TIMEOUT = 10
 # Приложение, которое надо перезапустить (для отчёта `restart`); по умолчанию - id цели.
 APP_OF = {"gtk3": "gtk", "gtk4": "gtk", "tb-css": "thunderbird", "tb-theme": "thunderbird",
           "zen-chrome": "zen", "zen-content": "zen", "gtk3-settings": "gtk", "gtk4-settings": "gtk",
-          "qt6ct-conf": "qt6ct"}
+          "qt6ct-conf": "qt6ct", "firefox-chrome": "firefox", "firefox-content": "firefox"}
 # Имена процессов (/proc/<pid>/comm) приложения для автосброса restartPending. Нет записи - процесса нет
 # (gtk, qt6ct: перезапуск сам по себе ничего не доказывает) -> сбрасывается только командой `ack-restart`.
 PROC_NAMES = {"thunderbird": ("thunderbird", "thunderbird-bin"),
               "zen": ("zen", "zen-bin", "zen-browser"),
               "zathura": ("zathura",),
               "obsidian": ("obsidian",),
-              "zed": ("zed", "zeditor", "zed-editor")}
+              "zed": ("zed", "zeditor", "zed-editor"),
+              "firefox": ("firefox", "firefox-bin"),
+              "kwrite": ("kwrite",)}
 PROC_ROOT = "/proc"  # подменяется в тестах
 DIFF_MAX_BYTES = 256 * 1024
 

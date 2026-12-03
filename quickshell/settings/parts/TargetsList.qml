@@ -25,12 +25,14 @@ Column {
         { label: "Hyprland (рамки, скругление окон)", ids: ["hypr"] },
         { label: "Kitty", ids: ["kitty", "kitty-conf"] },
         { label: "Zed", ids: ["zed"] },
+        { label: "KWrite", ids: ["kwrite"] },
         { label: "GTK 3/4", ids: ["gtk3", "gtk4", "gtk3-settings", "gtk4-settings", "gsettings"] },
         { label: "Qt (qt6ct)", ids: ["qt6ct", "qt6ct-conf"] },
         { label: "Zathura", ids: ["zathura"] },
         { label: "Obsidian", ids: ["obsidian"] },
         { label: "Thunderbird", ids: ["tb-css", "tb-theme"] },
-        { label: "Zen Browser", ids: ["zen-chrome", "zen-content"] }
+        { label: "Zen Browser", ids: ["zen-chrome", "zen-content"] },
+        { label: "Firefox", ids: ["firefox-chrome", "firefox-content"] }
     ]
     readonly property var missingText: ({
         "not-installed": "не установлено",

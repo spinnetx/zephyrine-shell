@@ -401,6 +401,80 @@
             "manageKey": "appearance.targets.zen-content"
         },
         {
+            "id": "firefox-chrome",
+            "kind": "template",
+            "stage": "v1",
+            "template": "templates/firefox/userChrome.css.tmpl",
+            "output": "firefox/userChrome.css",
+            "deploy": "zen-profile",
+            "deployPath": "<профиль Firefox>/chrome/userChrome.css",
+            "reload": "none",
+            "restart": "полный перезапуск Firefox",
+            "detect": {
+                "type": "file",
+                "path": "~/.config/mozilla/firefox/installs.ini"
+            },
+            "keys": [
+                "appearance.accent",
+                "appearance.radius",
+                "appearance.mode"
+            ],
+            "golden": "tests/golden/firefox-chrome/userChrome.css",
+            "profile": {
+                "root": "~/.config/mozilla/firefox",
+                "registry": "installs.ini",
+                "key": "Default"
+            },
+            "notes": "Адаптация zen-chrome для Firefox (Fedora: профиль в ~/.config/mozilla/firefox). Деплой тем же механизмом zen-profile с другим profile.root.",
+            "manageKey": "appearance.targets.firefox-chrome"
+        },
+        {
+            "id": "firefox-content",
+            "kind": "template",
+            "stage": "v1",
+            "template": "templates/firefox/userContent.css.tmpl",
+            "output": "firefox/userContent.css",
+            "deploy": "zen-profile",
+            "deployPath": "<профиль Firefox>/chrome/userContent.css",
+            "reload": "none",
+            "restart": "полный перезапуск Firefox",
+            "detect": {
+                "type": "file",
+                "path": "~/.config/mozilla/firefox/installs.ini"
+            },
+            "keys": [
+                "appearance.accent",
+                "appearance.mode"
+            ],
+            "golden": "tests/golden/firefox-content/userContent.css",
+            "profile": {
+                "root": "~/.config/mozilla/firefox",
+                "registry": "installs.ini",
+                "key": "Default"
+            },
+            "manageKey": "appearance.targets.firefox-content"
+        },
+        {
+            "id": "kwrite",
+            "kind": "template",
+            "stage": "v1",
+            "template": "templates/kwrite/zephyrine.theme.tmpl",
+            "output": "kwrite/zephyrine.theme",
+            "deploy": "copy:~/.local/share/org.kde.syntax-highlighting/themes/zephyrine.theme",
+            "reload": "none",
+            "restart": "KWrite/Kate подхватывают тему при открытии нового окна",
+            "detect": {
+                "type": "command",
+                "name": "kwrite"
+            },
+            "keys": [
+                "appearance.mode"
+            ],
+            "golden": "tests/golden/kwrite/zephyrine.theme",
+            "notes": "Адаптация цели zed для KWrite (KSyntaxHighlighting). Тема выбирается в kwriterc: [KTextEditor Renderer] Color Theme=Zephyrine.",
+            "manageKey": "appearance.targets.kwrite"
+        },
+        {
             "id": "gtk3-settings",
             "kind": "patch",
             "stage": "v1.1",

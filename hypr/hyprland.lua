@@ -426,10 +426,10 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true }, { d
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Изменить размер окна мышью" })
 
 -- Имитация Cmd + Ctrl + 4 (выбор области и переход в редактор)
-hl.bind(mainMod .. " + CTRL + 4", hl.dsp.exec_cmd("grim -g \"$(slurp)\" -t ppm - | satty --filename - --fullscreen"), { description = "zp:shot-area · Скриншот области" })
+hl.bind(mainMod .. " + CTRL + 4", hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | swappy -f -"), { description = "zp:shot-area · Скриншот области" })
 
 -- Имитация Cmd + Ctrl + 3 (весь экран и переход в редактор)
-hl.bind(mainMod .. " + CTRL + 3", hl.dsp.exec_cmd("grim -t ppm - | satty --filename - --fullscreen"), { description = "zp:shot-full · Скриншот экрана" })
+hl.bind(mainMod .. " + CTRL + 3", hl.dsp.exec_cmd("grim - | swappy -f -"), { description = "zp:shot-full · Скриншот экрана" })
 
 -- Laptop multimedia keys for volume and LCD brightness
 hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true, description = "Громкость +" })

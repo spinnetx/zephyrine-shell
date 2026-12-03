@@ -567,12 +567,16 @@ def make_isolated_home(base):
     zen_prof = zen / "smhkr7xv.Default (release)"
     tb = cfg / "thunderbird"
     tb_prof = tb / "0jbgc9os.default-release"
-    for d in (zen_prof, tb_prof, cfg / "obsidian", cfg / "gtk-3.0", cfg / "gtk-4.0", cfg / "qt6ct" / "colors",
+    ff = cfg / "mozilla" / "firefox"
+    ff_prof = ff / "gv0dxo1h.default-release"
+    for d in (zen_prof, tb_prof, ff_prof, cfg / "obsidian", cfg / "gtk-3.0", cfg / "gtk-4.0", cfg / "qt6ct" / "colors",
               cfg / "kitty", cfg / "zathura", cfg / "hypr", cfg / "zed" / "themes"):
         d.mkdir(parents=True, exist_ok=True)
     (zen / "installs.ini").write_text("[15B76BAA26BA15E7]\nDefault=smhkr7xv.Default (release)\nLocked=1\n", encoding="utf-8")
     (tb / "installs.ini").write_text("[FDC34C9F024745EB]\nDefault=0jbgc9os.default-release\nLocked=1\n", encoding="utf-8")
     (zen_prof / "prefs.js").write_text("// fake\n", encoding="utf-8")
+    (ff / "installs.ini").write_text("[11457493C5A56847]\nDefault=gv0dxo1h.default-release\nLocked=1\n", encoding="utf-8")
+    (ff_prof / "prefs.js").write_text("// fake\n", encoding="utf-8")
     (tb_prof / "prefs.js").write_text("// fake\n", encoding="utf-8")
     data = base / "mnt" / "data"
     vaults = [data / "Obsidian Vault (main)", data / "AI" / "cosinus [work]"]

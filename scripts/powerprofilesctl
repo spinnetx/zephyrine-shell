@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#
+# powerprofilesctl — минимальная совместимая замена для систем с tuned-ppd (Fedora),
+# где нет power-profiles-daemon и его CLI. Говорит с тем же D-Bus API
+# (org.freedesktop.UPower.PowerProfiles), который предоставляет tuned-ppd.
+# Если в системе есть настоящий powerprofilesctl — передаёт управление ему.
+#
+# Поддерживает: get | set <профиль> | list | (без аргументов = list)
+
+set -euo pipefail
+
+if [ -x /usr/bin/powerprofilesctl ]; then
+    exec /usr/bin/powerprofilesctl "$@"
+fi
+
+BUS_NAME=org.freedesktop.UPower.PowerProfiles
+OBJ=/org/freedesktop/UPower/PowerProfiles
+IFACE=org.freedesktop.UPower.PowerProfiles
+
+get_active() {
+    busctl --system get-property "$BUS_NAME" "$OBJ" "$IFACE" ActiveProfile | sed -E 's/^s "(.*)"$/\1/'
+}
+
+list_profiles() {
+    # aa{sv} 3 2 "Profile" s "power-saver" "Driver" s "tuned" 2 ...
+    busctl --system get-property "$BUS_NAME" "$OBJ" "$IFACE" Profiles \
+        | grep -oE '"Profile" s "[^"]+"' | sed -E 's/.*s "([^"]+)"/\1/'
+}
+
+case "${1:-list}" in
+    get)
+        get_active
+        ;;
+    set)
+        [ $# -ge 2 ] || { echo "Usage: powerprofilesctl set <profile>" >&2; exit 1; }
+        if ! list_profiles | grep -qx "$2"; then
+            echo "Unknown profile: $2" >&2
+            exit 1
+        fi
+        busctl --system set-property "$BUS_NAME" "$OBJ" "$IFACE" ActiveProfile s "$2"
+        ;;
+    list)
+        active="$(get_active)"
+        # Порядок как у оригинала: от производительного к экономному
+        for p in $(list_profiles | tac); do
+            mark=" "
+            [ "$p" = "$active" ] && mark="*"
+            printf '%s %s:\n    Driver:     tuned\n\n' "$mark" "$p"
+        done
+        ;;
+    version)
+        echo "zephyrine-shim (tuned-ppd)"
+        ;;
+    *)
+        echo "Usage: powerprofilesctl [get|set <profile>|list]" >&2
+        exit 1
+        ;;
+esac
