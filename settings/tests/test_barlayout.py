@@ -1,11 +1,15 @@
 import json
 import os
+import shutil
 import subprocess
 import unittest
 
 from zsettings import barlayout, model
 from zsettings.util import Paths
 from tests.test_hypr import REAL_ROOT
+
+# JS-логику QML проверяем через node; без него (например, на машине экспорта) эти тесты пропускаются
+NEEDS_NODE = unittest.skipUnless(shutil.which("node"), "нет node: JS-логика QML не проверяется")
 
 
 def schema():
@@ -81,6 +85,7 @@ class LayoutTests(unittest.TestCase):
                 with self.assertRaises(model.ValidationError):
                     self.s.validate(key, "not-a-number")
 
+    @NEEDS_NODE
     def test_workspaces_scroll_and_command_regression(self):
         """Проверка, что Workspaces.qml и VWorkspaces.qml обрабатывают скролл колеса мыши,
         умеют переключаться на следующий пустой рабочий стол и Config.workspaceCommand генерирует
@@ -132,6 +137,7 @@ class LayoutTests(unittest.TestCase):
         self.assertIn("pick", wp_code)
         self.assertIn("picker.command = [Config.settingsCli, \"wallpaper\", \"pick\"]", wp_code)
 
+    @NEEDS_NODE
     def test_targets_list_hides_uninstalled_apps_regression(self):
         """Проверка, что TargetsList.qml и logic.js скрывают неустановленные приложения."""
         targets_path = os.path.join(REAL_ROOT, "quickshell", "settings", "parts", "TargetsList.qml")

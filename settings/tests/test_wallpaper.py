@@ -236,19 +236,24 @@ class CliTests(WallpaperCase):
         self.run_cli("set", "appearance.wallpaper.desktop=wallpapers/b.mp4", "--no-exec")
         code, r = self.run_cli("wallpaper", "list")
         self.assertEqual(code, 0)
-        self.assertEqual([i["rel"] for i in r["items"]],
-                         ["wallpapers/b.mp4", "wallpapers/sub/c.png", DEFAULT])
-        self.assertEqual([i["desktop"] for i in r["items"]], [True, False, False])
-        self.assertEqual([i["kind"] for i in r["items"]], ["video", "image", "video"])
-        self.assertEqual(r["items"][0]["value"], "wallpapers/b.mp4")
+        # порядок - по имени файла: не зависит от того, как называется файл по умолчанию
+        rels = sorted(["wallpapers/b.mp4", DEFAULT, "wallpapers/sub/c.png"])
+        kinds = ["image" if p.endswith(".png") else "video" for p in rels]
+        self.assertEqual([i["rel"] for i in r["items"]], rels)
+        self.assertEqual([i["desktop"] for i in r["items"]], [p == "wallpapers/b.mp4" for p in rels])
+        self.assertEqual([i["kind"] for i in r["items"]], kinds)
+        self.assertEqual(r["items"][rels.index("wallpapers/b.mp4")]["value"], "wallpapers/b.mp4")
         for i in r["items"]:
             self.assertTrue(os.path.isfile(i["thumb"]), i)
             self.assertTrue(i["thumb"].startswith(os.path.join(self.state, "cache", "wallpaper-thumbs")))
         n = len([c for c in self.calls() if c.startswith("ffmpeg")])
         self.assertEqual(n, 3)
         self.assertIn("scale=320:-2", self.calls()[0])
-        self.assertIn("-ss 2", self.calls()[0])          # видео: кадр с 2-й секунды
-        self.assertNotIn("-ss", self.calls()[1])          # картинка: без seek
+        for call, kind in zip(self.calls(), kinds):
+            if kind == "video":
+                self.assertIn("-ss 2", call)          # видео: кадр с 2-й секунды
+            else:
+                self.assertNotIn("-ss", call)         # картинка: без seek
         self.run_cli("wallpaper", "list")
         self.assertEqual(len([c for c in self.calls() if c.startswith("ffmpeg")]), n)  # из кэша
 

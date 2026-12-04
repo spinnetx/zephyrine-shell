@@ -1,16 +1,8 @@
 {
   "version": 1,
   "appearance": {
-    "accent": "#9ece6a",
-    "cursor": {
-      "theme": "Qogir-Light"
-    },
     "icons": {
-      "theme": "Qogir-Dark"
-    },
-    "kittyOpacity": 0.85,
-    "wallpaper": {
-      "desktop": "wallpapers/lake-reflecting-sky-poster.png"
+      "theme": "Papirus-Dark"
     }
   },
   "bar": {
@@ -18,53 +10,6 @@
       "apps",
       "workspaces",
       "activeWindow"
-    ],
-    "right": [
-      "limits",
-      "disk",
-      "gpu",
-      "cpu",
-      "mem",
-      "net",
-      "tray",
-      "kbd",
-      "volume",
-      "wifi",
-      "bluetooth",
-      "battery",
-      "clock",
-      "power"
     ]
-  },
-  "display": {
-    "monitors": [
-      {
-        "match": "desc:Najing CEC Panda FPD Technology CO. ltd 0x0050",
-        "enabled": true,
-        "mode": "1920x1080@60",
-        "position": "0x0",
-        "scale": 1,
-        "transform": 0,
-        "mirror": null
-      }
-    ]
-  },
-  "hypr": {
-    "borders": {
-      "custom": {
-        "active": [
-          "rgba(33ff4fee)",
-          "rgba(009effee)",
-          "rgba(fff000ee)"
-        ],
-        "angle": 40,
-        "inactive": "rgba(595959aa)"
-      },
-      "style": "custom"
-    },
-    "windowMode": "float"
-  },
-  "weather": {
-    "city": "Gdańsk"
   }
 }
