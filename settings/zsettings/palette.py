@@ -273,9 +273,9 @@ def lock_context(values):
         "k": round(k, 4), "width": int(round(w)), "height": int(round(h)), "scale": scale,
         # верхняя пилюля: отступ 6 от краёв, высота 40
         "pillW": int(round(w - 12 * k)), "pillH": s(40), "pillR": s(14), "pillY": int(round(hh - 26 * k)),
-        "timeX": int(round(-hw + 46 * k)), "timeFont": fs(16),
-        "dateX": int(round(-hw + 220 * k)), "dateFont": fs(12),
-        "smallH": s(28), "smallR": s(10), "smallFont": fs(11),
+        "timeX": int(round(-hw + 46 * k)), "timeFont": fs(19),
+        "dateX": int(round(-hw + 220 * k)), "dateFont": fs(14),
+        "smallH": s(28), "smallR": s(10), "smallFont": fs(13),
         "batW": s(96), "batX": int(round(hw - 62 * k)),
         "kbdW": s(56), "kbdX": int(round(hw - 146 * k)),
         # центр: часы, карточка, аватар, имя, поле, подсказка
