@@ -122,13 +122,15 @@ class LockLayoutTests(unittest.TestCase):
                          (1.0, 1908, 514, -914, -740, 898, 814))
         self.assertEqual((l["cardW"], l["cardH"], l["inputW"], l["clockFont"]), (460, 330, 400, 96))
 
-    def test_hidpi_monitor_uses_logical_size(self):
+    def test_hidpi_monitor_physical_geometry_logical_fonts(self):
+        # hyprlock: геометрия в физических пикселях, font_size умножается на масштаб монитора
         mons = [{"match": "eDP-1", "enabled": True, "mode": "3456x2160@120", "scale": 1.5, "transform": 0}]
         l = palette.lock_context({"display.monitors": mons})
-        self.assertEqual((l["width"], l["height"], l["k"]), (2304, 1440, 1.2))
-        self.assertEqual(l["pillW"], 2304 - 14)          # отступ 6·k с каждой стороны
-        self.assertEqual(l["pillY"], 720 - 31)           # H/2 - 26·k
-        self.assertEqual((l["cardW"], l["inputW"], l["clockFont"]), (552, 480, 115))
+        self.assertEqual((l["width"], l["height"], l["k"]), (3456, 2160, 1.8))
+        self.assertEqual(l["pillW"], 3434)               # 3456 - 12·1.8
+        self.assertEqual(l["pillY"], 1033)               # 1080 - 26·1.8
+        self.assertEqual((l["cardW"], l["cardH"], l["inputW"]), (828, 594, 720))
+        self.assertEqual((l["clockFont"], l["nameFont"]), (115, 18))   # ×1.8/1.5 = ×1.2
 
     def test_disabled_and_rotated_monitors(self):
         mons = [{"match": "HDMI-A-1", "enabled": False, "mode": "3840x2160@60", "scale": 1},
@@ -136,6 +138,7 @@ class LockLayoutTests(unittest.TestCase):
         l = palette.lock_context({"display.monitors": mons})
         self.assertEqual((l["width"], l["height"]), (1440, 2560))
         self.assertAlmostEqual(l["k"], 0.75)
+        self.assertEqual(l["clockFont"], 72)
 
     def test_monitor_without_mode_falls_back(self):
         l = palette.lock_context({"display.monitors": [{"match": "eDP-1", "mode": None}]})

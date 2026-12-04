@@ -228,9 +228,9 @@ LOCK_BASE_W, LOCK_BASE_H = 1920, 1080  # экран, под который на�
 
 
 def _lock_screen(values):
-    """-> (W, H) логического разрешения первого включённого монитора из display.monitors
-    ("3456x2160@120", scale 1.5 -> 2304x1440; transform 1/3/5/7 меняет оси местами).
-    Нет мониторов или режима ("preferred") -> базовые 1920x1080."""
+    """-> (W, H, scale): физическое разрешение первого включённого монитора из display.monitors
+    ("3456x2160@120" -> 3456x2160; transform 1/3/5/7 меняет оси местами) и его масштаб.
+    Нет мониторов или режима ("preferred") -> базовые 1920x1080, масштаб 1."""
     for m in values.get("display.monitors") or []:
         if not isinstance(m, dict) or m.get("disabled") or m.get("enabled") is False:
             continue
@@ -241,43 +241,50 @@ def _lock_screen(values):
             scale = float(m.get("scale") or 1) or 1.0
         except (TypeError, ValueError):
             scale = 1.0
-        w, h = int(mt.group(1)) / scale, int(mt.group(2)) / scale
+        w, h = float(mt.group(1)), float(mt.group(2))
         if int(m.get("transform") or 0) % 2 == 1:
             w, h = h, w
-        return w, h
-    return float(LOCK_BASE_W), float(LOCK_BASE_H)
+        return w, h, scale
+    return float(LOCK_BASE_W), float(LOCK_BASE_H), 1.0
 
 
 def lock_context(values):
-    """Пространство `lock` для hyprlock.conf.tmpl: геометрия под логическое разрешение монитора.
+    """Пространство `lock` для hyprlock.conf.tmpl: геометрия под разрешение монитора.
 
-    Все виджеты hyprlock отцентрованы (halign/valign = center, y вверх - плюс). Верхняя пилюля
-    тянется на всю ширину экрана, её элементы держат отступы от краёв; размеры, шрифты и отступы
-    масштабируются на k = min(W/1920, H/1080). При 1920x1080 значения совпадают с исходным макетом.
+    У hyprlock смешанные единицы (проверено снимком экрана, hyprlock 0.9.7, масштаб 1.5):
+    size/position/rounding - ФИЗИЧЕСКИЕ пиксели, а font_size hyprlock сам умножает на масштаб монитора.
+    Поэтому геометрия масштабируется на k = min(W/1920, H/1080) по физическому разрешению, а шрифты -
+    на k/scale: на экране получается тот же макет, что и на 1920x1080 при масштабе 1.
+
+    Все виджеты отцентрованы (halign/valign = center, y вверх - плюс). Верхняя пилюля тянется на всю
+    ширину экрана, её элементы держат отступы от краёв. При 1920x1080 значения совпадают с исходным макетом.
     """
-    w, h = _lock_screen(values)
+    w, h, scale = _lock_screen(values)
     k = min(w / LOCK_BASE_W, h / LOCK_BASE_H)
 
     def s(v):
         return int(round(v * k))
 
+    def fs(v):
+        return int(round(v * k / scale))
+
     hw, hh = w / 2.0, h / 2.0
     return {
-        "k": round(k, 4), "width": int(round(w)), "height": int(round(h)),
+        "k": round(k, 4), "width": int(round(w)), "height": int(round(h)), "scale": scale,
         # верхняя пилюля: отступ 6 от краёв, высота 40
         "pillW": int(round(w - 12 * k)), "pillH": s(40), "pillR": s(14), "pillY": int(round(hh - 26 * k)),
-        "timeX": int(round(-hw + 46 * k)), "timeFont": s(16),
-        "dateX": int(round(-hw + 220 * k)), "dateFont": s(12),
-        "smallH": s(28), "smallR": s(10), "smallFont": s(11),
+        "timeX": int(round(-hw + 46 * k)), "timeFont": fs(16),
+        "dateX": int(round(-hw + 220 * k)), "dateFont": fs(12),
+        "smallH": s(28), "smallR": s(10), "smallFont": fs(11),
         "batW": s(96), "batX": int(round(hw - 62 * k)),
         "kbdW": s(56), "kbdX": int(round(hw - 146 * k)),
         # центр: часы, карточка, аватар, имя, поле, подсказка
-        "clockFont": s(96), "clockY": s(250), "clockShadow": s(4),
+        "clockFont": fs(96), "clockY": s(250), "clockShadow": s(4),
         "cardW": s(460), "cardH": s(330), "cardR": s(18), "cardY": s(-30),
         "avatar": s(96), "avatarY": s(60),
-        "nameFont": s(15), "nameY": s(-12),
+        "nameFont": fs(15), "nameY": s(-12),
         "inputW": s(400), "inputH": s(50), "inputR": s(14), "inputY": s(-78),
-        "hintFont": s(10), "hintY": s(-140),
+        "hintFont": fs(10), "hintY": s(-140),
     }
 
 
