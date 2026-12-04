@@ -9,7 +9,11 @@ case "$1" in
     ;;
   battery)
     # Глиф Nerd Font + процент; при зарядке — глиф зарядки
-    b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1)
+    # Любая батарея по типу (BAT0 на ноутбуках x86, macsmc-battery на Apple Silicon/Asahi)
+    b=""
+    for p in /sys/class/power_supply/*; do
+      [ "$(cat "$p/type" 2>/dev/null)" = Battery ] && [ -r "$p/capacity" ] && { b=$p; break; }
+    done
     [ -z "$b" ] && exit 0
     c=$(cat "$b/capacity"); s=$(cat "$b/status")
     icons=(f007a f007b f007c f007d f007e f007f f0080 f0081 f0082 f0079)
