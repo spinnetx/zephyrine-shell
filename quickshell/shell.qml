@@ -8,6 +8,7 @@ import "powermenu"
 import "toasts"
 import "osd"
 import "settings"
+import "windows"
 
 ShellRoot {
     // По одному бару на каждый монитор (eDP-1 + возможный внешний).
@@ -25,6 +26,14 @@ ShellRoot {
     // Центрированные оверлеи (состояние и IPC — services/Overlays.qml).
     Launcher {}
     PowerMenu {}
+
+    // Навигация по окнам (services/WindowNav.qml): Alt+Tab — лёгкое окно всегда; обзор (3 стадии) создаётся только на время показа и анимации закрытия,
+    // чтобы ScreencopyView не захватывали окна, пока обзор закрыт.
+    AltTabWindow {}
+    LazyLoader {
+        active: WindowNav.overviewShown
+        Overview {}
+    }
 
     // Окно настроек (обычное плавающее окно): существует, только пока Overlays.settingsOpen.
     LazyLoader {

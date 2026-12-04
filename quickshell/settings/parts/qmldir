@@ -31,3 +31,4 @@ ToggleRow ToggleRow.qml
 BindsCard BindsCard.qml
 AutostartCard AutostartCard.qml
 BarCard BarCard.qml
+OverviewCard OverviewCard.qml

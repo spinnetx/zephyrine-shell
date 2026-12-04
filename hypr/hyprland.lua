@@ -343,6 +343,19 @@ hl.gesture({
     action    = "workspace",
 })
 
+-- Три пальца вверх: обзор окон стола (как SUPER+W), ещё раз вверх — обзор рабочих столов (как SUPER+Tab);
+-- вниз — шаг назад. Логика шагов — в quickshell/services/WindowNav.qml (IPC windowNav gestureUp/gestureDown).
+hl.gesture({
+    fingers   = 3,
+    direction = "up",
+    action    = function() hl.exec_cmd(qsIpc .. "windowNav gestureUp") end,
+})
+hl.gesture({
+    fingers   = 3,
+    direction = "down",
+    action    = function() hl.exec_cmd(qsIpc .. "windowNav gestureDown") end,
+})
+
 -- Example per-device config
 -- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Devices/ for more
 hl.device({
@@ -367,6 +380,25 @@ do
     end
 end
 
+-- Submap для Alt+Tab (quickshell/services/WindowNav.qml): живёт, пока открыт переключатель. Tab/Shift+Tab двигают выбор,
+-- Escape отменяет (сброс submap — самой командой через hyprctl: если шелл упал, Esc всё равно выводит из submap).
+-- Отпускание Alt ловит оверлей Quickshell (он берёт клавиатуру): release-бинд ниже здесь не срабатывает, т.к. Alt нажат до
+-- входа в submap; оставлен как запасной путь.
+do
+    local resetSubmap = "hyprctl dispatch 'hl.dsp.submap(\"reset\")'; "
+    local ok, err = pcall(hl.define_submap, "zp_alttab", function()
+        hl.bind("ALT + Tab", hl.dsp.exec_cmd(qsIpc .. "windowNav nextWindow"))
+        hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd(qsIpc .. "windowNav prevWindow"))
+        hl.bind("ALT + Alt_L", hl.dsp.exec_cmd(resetSubmap .. qsIpc .. "windowNav commitAltTab"), { release = true })
+        hl.bind("ALT + Alt_R", hl.dsp.exec_cmd(resetSubmap .. qsIpc .. "windowNav commitAltTab"), { release = true })
+        hl.bind("Escape", hl.dsp.exec_cmd(resetSubmap .. qsIpc .. "windowNav cancelAltTab"))
+        hl.bind("ALT + Escape", hl.dsp.exec_cmd(resetSubmap .. qsIpc .. "windowNav cancelAltTab"))
+    end)
+    if not ok then
+        hl.notification.create({ text = "Zephyrine: submap zp_alttab не создан: " .. tostring(err), timeout = 15000 })
+    end
+end
+
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
 -- Экран блокировки — hyprlock с прозрачным фоном + видео-обои на слое overlay (scripts/lock-with-video.sh);
@@ -386,6 +418,11 @@ hl.bind(mainMod .. " + space", hl.dsp.exec_cmd(qsIpc .. "launcher toggle"), { de
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(qsIpc .. "launcher toggle"), { description = "zp:launcher · Лаунчер" })
 -- Меню питания.
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(qsIpc .. "powermenu toggle"), { description = "zp:powermenu · Меню питания" })
+-- Навигация по окнам (IPC-таргет windowNav): Alt+Tab (MRU, включает submap zp_alttab), Exposé стола, обзор столов.
+hl.bind("ALT + Tab", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.submap(\"zp_alttab\")'; " .. qsIpc .. "windowNav nextWindow"), { description = "zp:alttab · Переключение окон" })
+hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.submap(\"zp_alttab\")'; " .. qsIpc .. "windowNav prevWindow"), { description = "zp:alttab-prev · Переключение окон назад" })
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(qsIpc .. "windowNav toggleAppOverview"), { description = "zp:expose · Обзор окон" })
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd(qsIpc .. "windowNav toggleWorkspaceOverview"), { description = "zp:wsoverview · Обзор рабочих столов" })
 -- Панель уведомлений/календарь (IPC-таргет notifs).
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(qsIpc .. "notifs toggle"), { description = "zp:notifs · Уведомления и календарь" })
 -- Центр управления Zephyrine (IPC-таргет settings). Бинд живёт здесь, а не в settings.lua:

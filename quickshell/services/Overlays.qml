@@ -31,6 +31,7 @@ Singleton {
         if (launcherOpen)
             return;
         focusScreen();
+        WindowNav.closeAll();
         powerOpen = false;
         PopoutState.close();
         launcherOpen = true;
@@ -48,6 +49,7 @@ Singleton {
         if (powerOpen)
             return;
         focusScreen();
+        WindowNav.closeAll();
         launcherOpen = false;
         PopoutState.close();
         powerOpen = true;

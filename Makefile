@@ -8,6 +8,8 @@ DATADIR ?= $(PREFIX)/share/zephyrine
 SESSIONSDIR ?= $(PREFIX)/share/wayland-sessions
 APPLICATIONSDIR ?= $(PREFIX)/share/applications
 SDDMTHEMESDIR ?= $(PREFIX)/share/sddm/themes
+# Правила udev: доступ пользователя сессии к тачпаду (жесты тремя пальцами читает сама оболочка через libinput)
+UDEVRULESDIR ?= $(PREFIX)/lib/udev/rules.d
 
 .PHONY: all install uninstall user-install user-uninstall test clean
 
@@ -69,6 +71,13 @@ install:
 		cp -r sddm/zephyrine/* $(DESTDIR)$(SDDMTHEMESDIR)/zephyrine/; \
 	fi
 
+	# Правило udev для жестов тачпада (uaccess). Применяется сразу только при установке от root без DESTDIR;
+	# иначе (пакет, user-install) правило подхватится при следующей загрузке или `udevadm trigger`.
+	install -Dm644 udev/70-zephyrine-touchpad.rules $(DESTDIR)$(UDEVRULESDIR)/70-zephyrine-touchpad.rules
+	@if [ -z "$(DESTDIR)" ] && [ "$$(id -u)" = "0" ]; then \
+		udevadm control --reload && udevadm trigger --subsystem-match=input --action=change || true; \
+	fi
+
 	@echo "==> Установка успешно завершена!"
 
 uninstall:
@@ -86,10 +95,16 @@ uninstall:
 	rm -f $(DESTDIR)$(SESSIONSDIR)/zephyrine.desktop
 	rm -f $(DESTDIR)$(APPLICATIONSDIR)/zephyrine-settings.desktop
 	rm -rf $(DESTDIR)$(SDDMTHEMESDIR)/zephyrine
+	rm -f $(DESTDIR)$(UDEVRULESDIR)/70-zephyrine-touchpad.rules
+	@if [ -z "$(DESTDIR)" ] && [ "$$(id -u)" = "0" ]; then \
+		udevadm control --reload && udevadm trigger --subsystem-match=input --action=change || true; \
+	fi
 	@echo "==> Zephyrine Shell удалён."
 
 user-install:
 	$(MAKE) PREFIX=$(HOME)/.local install
+	@echo "Жесты тачпада с анимацией за пальцами: правило udev в ~/.local не действует, поставьте его в систему:"
+	@echo "  sudo install -Dm644 udev/70-zephyrine-touchpad.rules /etc/udev/rules.d/70-zephyrine-touchpad.rules"
 
 user-uninstall:
 	@echo "==> Удаление Zephyrine Shell из $(HOME)/.local..."

@@ -45,6 +45,8 @@ Singleton {
     readonly property int pillSpacing: Prefs.pillSpacing
     readonly property int spacing: Prefs.barSpacing
     readonly property int workspaceCount: 10
+    // Обзор окон (Exposé): "workspace" — окна текущего стола, "all" — окна всех обычных столов монитора (Prefs: overview.windows).
+    readonly property string overviewWindows: Prefs.overviewWindows
     readonly property int titleMaxWidth: 260
     readonly property int mediaMaxWidth: 280
 

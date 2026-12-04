@@ -940,6 +940,18 @@
             "stage": "v1",
             "doc": "Расстояние между иконкой и текстом внутри пилюли виджета."
         },
+        "overview.windows": {
+            "type": "enum",
+            "enum": [
+                "workspace",
+                "all"
+            ],
+            "default": "workspace",
+            "doc": "Какие окна показывает обзор окон (Exposé, Super+W / жест тремя пальцами вверх): workspace - только текущего стола, all - окна всех обычных столов монитора (читает сам шелл из settings.json; перезапуск не нужен).",
+            "targets": [],
+            "live": false,
+            "stage": "4"
+        },
         "weather.city": {
             "type": "string",
             "default": "",

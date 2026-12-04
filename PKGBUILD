@@ -27,6 +27,8 @@ depends=(
     'gnome-keyring'
     'ttf-jetbrains-mono-nerd'
     'lua'
+    'libinput'    # libinput debug-events: жесты тачпада (quickshell/scripts/touchpad-gestures.sh)
+    'coreutils'   # stdbuf для построчного вывода libinput
 )
 optdepends=(
     'networkmanager: Wi-Fi management and network monitoring'

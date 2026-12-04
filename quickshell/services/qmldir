@@ -13,3 +13,5 @@ singleton Gpu Gpu.qml
 singleton SettingsCli SettingsCli.qml
 singleton Countdown Countdown.qml
 singleton Weather Weather.qml
+singleton WindowNav WindowNav.qml
+singleton TouchpadGestures TouchpadGestures.qml

@@ -155,6 +155,13 @@ Singleton {
         const v = lookup(file, "bar.position");
         return barPositions.indexOf(v) >= 0 ? v : "top";
     }
+    // Обзор окон (Exposé): какие окна показывать — только текущего стола ("workspace") или всех обычных столов монитора ("all").
+    // Список значений дублирует settings/schema.json (overview.windows) и OverviewCard.qml.
+    readonly property var overviewWindowsModes: ["workspace", "all"]
+    readonly property string overviewWindows: {
+        const v = lookup(file, "overview.windows");
+        return overviewWindowsModes.indexOf(v) >= 0 ? v : "workspace";
+    }
     function barZone(z) {
         const v = lookup(file, "bar." + z);
         return (Array.isArray(v) && v.every(x => typeof x === "string")) ? v : barZoneDefaults[z];

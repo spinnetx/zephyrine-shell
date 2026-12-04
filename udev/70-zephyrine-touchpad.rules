@@ -1,0 +1,4 @@
+# Zephyrine: пользователю активной сессии — доступ к тачпаду (uaccess), чтобы оболочка читала жесты тремя пальцами
+# через libinput (quickshell/scripts/touchpad-gestures.sh). Остальные устройства ввода (клавиатуры) права не получают.
+# Номер меньше 73: тег uaccess обрабатывается правилом 73-seat-late.rules.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"

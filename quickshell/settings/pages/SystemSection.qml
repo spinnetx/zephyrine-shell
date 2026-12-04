@@ -85,6 +85,10 @@ Item {
                 width: parent.width
                 visible: root.tab === "touchpad"
             }
+            OverviewCard {
+                width: parent.width
+                visible: root.tab === "touchpad"
+            }
             BindsCard {
                 width: parent.width
                 visible: root.tab === "binds"
