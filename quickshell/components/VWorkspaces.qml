@@ -6,13 +6,15 @@ import Quickshell.Hyprland
 import "workspaces-logic.js" as WsLogic
 import "../"
 
-// Воркспейсы для вертикальной панели: колонка точек, активная — вытянутая вниз. Логика та же, что у Workspaces.
+// Воркспейсы для вертикальной панели: колонка фишек с номерами, активная — вытянутая вниз. Логика та же, что у Workspaces.
 Pill {
     id: root
 
     required property var screen
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property int activeId: monitor?.activeWorkspace?.id ?? Hyprland.focusedWorkspace?.id ?? 1
+
+    readonly property int chipSize: Math.max(16, Config.pillHeight - 10)
 
     horizontalPadding: 0
     implicitWidth: Config.pillHeight + 8
@@ -39,7 +41,7 @@ Pill {
     Column {
         id: dots
         y: (root.height - height) / 2
-        spacing: 5
+        spacing: 4
 
         Repeater {
             model: Config.workspaceCount
@@ -55,11 +57,20 @@ Pill {
                 readonly property bool shown: active || occupied
 
                 visible: shown || height > 0.5
-                width: 10
-                height: !shown ? 0 : active ? 26 : 10
-                radius: 5
+                width: root.chipSize
+                height: !shown ? 0 : active ? root.chipSize + 12 : root.chipSize
+                radius: width / 2
                 opacity: shown ? 1 : 0
-                color: active ? Colors.primary : Colors.outline
+                color: active ? Colors.primary : Colors.surfaceContainerHighest
+                clip: true
+
+                Txt {
+                    anchors.centerIn: parent
+                    text: dot.wsId
+                    font.pixelSize: Math.round(root.chipSize * 0.6)
+                    font.bold: dot.active
+                    color: dot.active ? Colors.primaryText : Colors.fgVariant
+                }
 
                 Behavior on height {
                     NumberAnimation { duration: Config.animMs; easing.type: Config.animEasing }

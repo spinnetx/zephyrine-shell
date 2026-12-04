@@ -6,7 +6,7 @@ import Quickshell.Hyprland
 import "workspaces-logic.js" as WsLogic
 import "../"
 
-// Воркспейсы: показываем занятые + активный; активный — вытянутая пилюля.
+// Воркспейсы: показываем занятые + активный, у каждого номер; активный — вытянутая пилюля цвета акцента.
 Pill {
     id: root
 
@@ -14,8 +14,11 @@ Pill {
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property int activeId: monitor?.activeWorkspace?.id ?? Hyprland.focusedWorkspace?.id ?? 1
 
-    horizontalPadding: 8
-    spacing: 5
+    // Размер «фишки» с номером: от высоты пилюли, но не меньше 16 px
+    readonly property int chipSize: Math.max(16, Config.pillHeight - 10)
+
+    horizontalPadding: 6
+    spacing: 4
 
     function getOccupiedWorkspaces() {
         const occ = [];
@@ -50,11 +53,20 @@ Pill {
 
             anchors.verticalCenter: parent.verticalCenter
             visible: shown || width > 0.5
-            width: !shown ? 0 : active ? 26 : 10
-            height: 10
-            radius: 5
+            width: !shown ? 0 : active ? root.chipSize + 12 : root.chipSize
+            height: root.chipSize
+            radius: height / 2
             opacity: shown ? 1 : 0
-            color: active ? Colors.primary : Colors.outline
+            color: active ? Colors.primary : Colors.surfaceContainerHighest
+            clip: true
+
+            Txt {
+                anchors.centerIn: parent
+                text: dot.wsId
+                font.pixelSize: Math.round(root.chipSize * 0.6)
+                font.bold: dot.active
+                color: dot.active ? Colors.primaryText : Colors.fgVariant
+            }
 
             Behavior on width {
                 NumberAnimation { duration: Config.animMs; easing.type: Config.animEasing }
