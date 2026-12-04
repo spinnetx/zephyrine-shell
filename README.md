@@ -17,7 +17,8 @@
   - **Zathura** (документы и PDF)
   - **Obsidian** (заметки)
   - **Thunderbird** (почтовый клиент)
-  - **Zen Browser**
+  - **Zen Browser**, **Firefox**, **Google Chrome**
+  - **KWrite / Kate**
 - ⚙️ **Центр управления (Zephyrine Settings)**:
   - Удобный графический интерфейс (`SUPER+I`) и мощный CLI `zephyrine-settings`.
   - Управление обоями (видео и статика через mpvpaper).
@@ -37,39 +38,76 @@
 ## Быстрый старт и установка
 
 ### Системные требования
-- **ОС**: Arch Linux, EndeavourOS или совместимый дистрибутив Linux.
+- **ОС**: Arch Linux (и производные: EndeavourOS, Manjaro) или Fedora (в т.ч. Fedora Asahi Remix на Apple Silicon).
 - **Wayland композитор**: Hyprland (версия 0.55+ с поддержкой Lua).
-- **Интерфейс**: Quickshell (`quickshell` или `quickshell-git`).
-- **Зависимости**: `mpvpaper`, `socat`, `jq`, `python`, `qt6ct`, `papirus-icon-theme`.
+- **Интерфейс**: Quickshell.
+- **Зависимости**: `mpvpaper`, `hyprlock`, `hypridle`, `socat`, `jq`, `python`, `lua`, `qt6ct`, `papirus-icon-theme`, шрифт JetBrainsMono Nerd Font. Инсталлятор проверяет их сам и с `--install-deps` ставит недостающие.
 
----
-
-### Способ 1: Установка пакетом Arch Linux / EndeavourOS (Рекомендуется)
+Сначала скачайте репозиторий (одинаково для всех систем):
 
 ```bash
 git clone https://github.com/spinnetx/zephyrine-shell.git
 cd zephyrine-shell
+```
+
+Дистрибутив инсталлятору задаётся параметром `--os arch` или `--os fedora`. Без него он определяется автоматически по `/etc/os-release`.
+
+---
+
+### Arch Linux / EndeavourOS / Manjaro
+
+**Способ 1 — пакетом (рекомендуется):**
+
+```bash
 makepkg -si
 ```
 
----
-
-### Способ 2: Установка через инсталлятор
+**Способ 2 — инсталлятором:**
 
 ```bash
-git clone https://github.com/spinnetx/zephyrine-shell.git
-cd zephyrine-shell
-./install.sh --system --sddm
+./install.sh --os arch --install-deps --sddm
 ```
 
+Зависимости ставятся через `yay` или `paru` (`mpvpaper` и часть пакетов есть только в AUR); если их нет — через `pacman`.
+
 ---
 
-### Способ 3: Сборка через Makefile
+### Fedora
 
 ```bash
-git clone https://github.com/spinnetx/zephyrine-shell.git
-cd zephyrine-shell
+./install.sh --os fedora --install-deps --sddm
+```
 
+Что делает `--install-deps` на Fedora:
+- подключает репозитории COPR `pm4rcin/Hyprland` (Hyprland, Quickshell, hyprlock, mpvpaper) и `hermitfeather/hyprland-dev` (hypridle) — в официальных репозиториях Fedora этих пакетов нет или они устарели;
+- ставит недостающие пакеты через `dnf`.
+
+Особенности Fedora:
+- **Профили питания** — через `tuned-ppd` (стоит в Fedora по умолчанию). Команды `powerprofilesctl` там нет, оболочка использует собственную совместимую обёртку.
+- **Скриншоты** редактируются в `swappy` (в Arch — `satty`): `sudo dnf install grim slurp swappy`.
+- **Шрифт JetBrainsMono Nerd Font** в репозиториях Fedora отсутствует. Скачайте `JetBrainsMono.zip` со страницы [nerd-fonts releases](https://github.com/ryanoasis/nerd-fonts/releases/latest), распакуйте в `~/.local/share/fonts/JetBrainsMonoNerd` и выполните `fc-cache -f`.
+
+---
+
+### Параметры инсталлятора
+
+| Параметр | Что делает |
+|---|---|
+| `--os arch` \| `--os fedora` | Дистрибутив: имена пакетов и пакетный менеджер (по умолчанию — автоопределение) |
+| `--system` | Установка в `/usr` (по умолчанию, нужен `sudo`) |
+| `--user` | Установка в `~/.local` без `sudo` |
+| `--install-deps` | Поставить недостающие обязательные зависимости без вопроса |
+| `--sddm` | Установить и включить тему экрана входа SDDM |
+
+Без `--install-deps` инсталлятор покажет список недостающих пакетов и спросит, ставить ли их. Рекомендуемые пакеты (Wi-Fi, Bluetooth, скриншоты, ffmpeg и др.) только перечисляются — с готовой командой для их установки.
+
+---
+
+### Ручная установка через Makefile (любой дистрибутив)
+
+Если зависимости уже стоят:
+
+```bash
 # Системная установка (в /usr):
 sudo make install
 
@@ -122,7 +160,7 @@ zephyrine-shell/
 ├── scripts/             # Внутренние скрипты (видеообои, блокировка, виджеты)
 ├── assets/              # Медиа-ресурсы и дефолтные обои
 ├── Makefile             # Системная сборка и установка
-├── install.sh           # Интерактивный установщик
+├── install.sh           # Интерактивный установщик (--os arch|fedora)
 └── PKGBUILD             # Пакет для Arch Linux / AUR
 ```
 

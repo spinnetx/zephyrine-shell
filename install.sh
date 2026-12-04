@@ -12,6 +12,7 @@ MODE=""
 INSTALL_SDDM=0
 INSTALL_DEPS=0
 PURGE=0
+OS=""
 
 usage() {
     cat <<EOF
@@ -21,7 +22,11 @@ usage() {
   --system       Установка в систему (/usr) — требует sudo (по умолчанию)
   --user         Установка в домашний каталог (~/.local) без sudo
   --sddm         Установить и активировать тему SDDM Zephyrine (требует sudo)
-  --install-deps Автоматически установить недостающие зависимости через yay/paru/pacman
+  --os <ОС>      Дистрибутив: arch (Arch Linux, EndeavourOS, Manjaro) или fedora.
+                 Задаёт имена пакетов и пакетный менеджер. По умолчанию определяется
+                 по /etc/os-release
+  --install-deps Автоматически установить недостающие зависимости
+                 (arch: yay/paru/pacman; fedora: dnf + COPR для Hyprland и Quickshell)
 
 Параметры удаления:
   --uninstall    Удалить Zephyrine Shell (из системы или ~/.local)
@@ -41,6 +46,10 @@ while [[ $# -gt 0 ]]; do
         --user)         MODE="user"; shift ;;
         --sddm)         INSTALL_SDDM=1; shift ;;
         --install-deps) INSTALL_DEPS=1; shift ;;
+        --os)
+            [ $# -ge 2 ] || { echo "Параметр --os требует значение: arch или fedora" >&2; exit 1; }
+            OS="$2"; shift 2 ;;
+        --os=*)         OS="${1#--os=}"; shift ;;
         -h|--help)      usage; exit 0 ;;
         *) echo "Неизвестный параметр: $1" >&2; usage >&2; exit 1 ;;
     esac
@@ -111,36 +120,169 @@ echo "    Установка Zephyrine Shell"
 echo "=========================================="
 echo "Режим: $MODE"
 
+# Дистрибутив: из --os или из /etc/os-release
+detect_os() {
+    local id="" like=""
+    if [ -r /etc/os-release ]; then
+        id="$(. /etc/os-release && echo "${ID:-}")"
+        like="$(. /etc/os-release && echo "${ID_LIKE:-}")"
+    fi
+    case " $id $like " in
+        *" arch "*) echo "arch" ;;
+        *" fedora "*) echo "fedora" ;;
+        *) echo "" ;;
+    esac
+}
+
+if [ -z "$OS" ]; then
+    OS="$(detect_os)"
+    if [ -z "$OS" ]; then
+        echo "  [ОШИБКА] Не удалось определить дистрибутив. Укажите его явно: $0 --os arch|fedora" >&2
+        exit 1
+    fi
+    echo "Дистрибутив: $OS (определён автоматически; можно задать --os)"
+else
+    case "$OS" in
+        arch|fedora) echo "Дистрибутив: $OS" ;;
+        *) echo "  [ОШИБКА] Неизвестная ОС: $OS (поддерживаются: arch, fedora)" >&2; exit 1 ;;
+    esac
+fi
+
+# Зависимости: "команда:пакет" (команда "-" — проверка только по установленному пакету)
+if [ "$OS" = "arch" ]; then
+    CORE_DEPS=(
+        "Hyprland:hyprland"
+        "qs:quickshell"
+        "mpvpaper:mpvpaper"
+        "hyprlock:hyprlock"
+        "hypridle:hypridle"
+        "wpctl:wireplumber"
+        "brightnessctl:brightnessctl"
+        "playerctl:playerctl"
+        "socat:socat"
+        "jq:jq"
+        "python3:python"
+        "luac:lua"
+        "-:qt6ct"
+        "-:papirus-icon-theme"
+        "-:adw-gtk-theme"
+        "-:hyprpolkitagent"
+        "-:xdg-desktop-portal-hyprland"
+        "-:gnome-keyring"
+        "-:ttf-jetbrains-mono-nerd"
+        "-:inter-font"
+    )
+    OPT_DEPS=(
+        "nmcli:networkmanager"
+        "bluetoothctl:bluez-utils"
+        "powerprofilesctl:power-profiles-daemon"
+        "grim:grim"
+        "slurp:slurp"
+        "satty:satty"
+        "ffmpeg:ffmpeg"
+        "wl-copy:wl-clipboard"
+        "zenity:zenity"
+    )
+    MAKE_HINT="sudo pacman -S --needed base-devel"
+else
+    CORE_DEPS=(
+        "Hyprland:hyprland"
+        "qs:quickshell"
+        "mpvpaper:mpvpaper"
+        "hyprlock:hyprlock"
+        "hypridle:hypridle"
+        "wpctl:wireplumber"
+        "brightnessctl:brightnessctl"
+        "playerctl:playerctl"
+        "socat:socat"
+        "jq:jq"
+        "python3:python3"
+        "luac:lua"
+        "-:qt6ct"
+        "-:papirus-icon-theme"
+        "-:adw-gtk3-theme"
+        "-:hyprpolkitagent"
+        "-:xdg-desktop-portal-hyprland"
+        "-:gnome-keyring"
+        "-:rsms-inter-fonts"
+    )
+    # Профили питания: на Fedora это tuned-ppd (тот же D-Bus API, что у power-profiles-daemon);
+    # команду powerprofilesctl оболочка подменяет своей обёрткой из scripts/powerprofilesctl.
+    OPT_DEPS=(
+        "nmcli:NetworkManager"
+        "bluetoothctl:bluez"
+        "-:tuned-ppd"
+        "grim:grim"
+        "slurp:slurp"
+        "swappy:swappy"
+        "ffmpeg:ffmpeg-free"
+        "wl-copy:wl-clipboard"
+        "zenity:zenity"
+    )
+    # Пакеты, которых нет в репозиториях Fedora, берутся из COPR
+    FEDORA_COPRS=("pm4rcin/Hyprland" "hermitfeather/hyprland-dev")
+    MAKE_HINT="sudo dnf install make"
+fi
+
+pkg_installed() {
+    if [ "$OS" = "arch" ]; then
+        pacman -Q "$1" >/dev/null 2>&1
+    else
+        rpm -q "$1" >/dev/null 2>&1
+    fi
+}
+
+dep_present() {  # dep_present <команда|-> <пакет>
+    if [ "$1" = "-" ]; then
+        pkg_installed "$2"
+    else
+        command -v "$1" >/dev/null 2>&1 || pkg_installed "$2"
+    fi
+}
+
+install_pkgs() {
+    if [ "$OS" = "arch" ]; then
+        if command -v yay >/dev/null 2>&1; then
+            yay -S --needed "$@"
+        elif command -v paru >/dev/null 2>&1; then
+            paru -S --needed "$@"
+        elif command -v pacman >/dev/null 2>&1; then
+            # mpvpaper и часть пакетов есть только в AUR: без yay/paru pacman их не найдёт
+            sudo pacman -S --needed "$@"
+        else
+            echo "  [ОШИБКА] Пакетный менеджер yay/paru/pacman не найден. Установите зависимости вручную." >&2
+            return 1
+        fi
+    else
+        if ! command -v dnf >/dev/null 2>&1; then
+            echo "  [ОШИБКА] dnf не найден. Установите зависимости вручную." >&2
+            return 1
+        fi
+        echo "==> Подключение репозиториев COPR: ${FEDORA_COPRS[*]}"
+        sudo dnf install -y 'dnf-command(copr)'
+        local c
+        for c in "${FEDORA_COPRS[@]}"; do
+            sudo dnf copr enable -y "$c"
+        done
+        sudo dnf install -y "$@"
+    fi
+}
+
 # Проверка утилиты сборки make
 if ! command -v make >/dev/null 2>&1; then
-    echo "  [ОШИБКА] Утилита make не найдена. Установите пакет base-devel или make." >&2
+    echo "  [ОШИБКА] Утилита make не найдена. Установите её: $MAKE_HINT" >&2
     exit 1
 fi
 
-# 2. Проверка ключевых и рекомендуемых зависимостей
+# Проверка ключевых и рекомендуемых зависимостей
 echo "==> Проверка зависимостей..."
-CORE_DEPS=(
-    "Hyprland:hyprland"
-    "qs:quickshell"
-    "mpvpaper:mpvpaper"
-    "hyprlock:hyprlock"
-    "hypridle:hypridle"
-    "wpctl:wireplumber"
-    "brightnessctl:brightnessctl"
-    "playerctl:playerctl"
-    "socat:socat"
-    "jq:jq"
-    "python3:python"
-    "luac:lua"
-)
-
 MISSING_CORE=()
 MISSING_PKGS=()
 for item in "${CORE_DEPS[@]}"; do
     cmd="${item%%:*}"
     pkg="${item##*:}"
-    if ! command -v "$cmd" >/dev/null 2>&1; then
-        MISSING_CORE+=("$cmd ($pkg)")
+    if ! dep_present "$cmd" "$pkg"; then
+        if [ "$cmd" = "-" ]; then MISSING_CORE+=("$pkg"); else MISSING_CORE+=("$cmd ($pkg)"); fi
         MISSING_PKGS+=("$pkg")
     fi
 done
@@ -165,39 +307,22 @@ if [ ${#MISSING_CORE[@]} -gt 0 ]; then
 
     if [ "$DO_INSTALL" -eq 1 ]; then
         echo "==> Установка зависимостей: ${MISSING_PKGS[*]}"
-        if command -v yay >/dev/null 2>&1; then
-            yay -S --needed "${MISSING_PKGS[@]}"
-        elif command -v paru >/dev/null 2>&1; then
-            paru -S --needed "${MISSING_PKGS[@]}"
-        elif command -v pacman >/dev/null 2>&1; then
-            sudo pacman -S --needed "${MISSING_PKGS[@]}"
-        else
-            echo "  [ОШИБКА] Пакетный менеджер yay/paru/pacman не найден. Установите зависимости вручную." >&2
-        fi
+        install_pkgs "${MISSING_PKGS[@]}" || true
         echo
     else
-        echo "  Установите их для корректной работы оболочки (pacman/yay)." >&2
+        echo "  Установите их для корректной работы оболочки (или запустите с --install-deps)." >&2
         echo
     fi
 fi
 
-OPT_DEPS=(
-    "nmcli:networkmanager"
-    "bluetoothctl:bluez-utils"
-    "powerprofilesctl:power-profiles-daemon"
-    "grim:grim"
-    "slurp:slurp"
-    "satty:satty"
-    "ffmpeg:ffmpeg"
-    "wl-copy:wl-clipboard"
-    "zenity:zenity"
-)
 MISSING_OPT=()
+MISSING_OPT_PKGS=()
 for item in "${OPT_DEPS[@]}"; do
     cmd="${item%%:*}"
     pkg="${item##*:}"
-    if ! command -v "$cmd" >/dev/null 2>&1; then
-        MISSING_OPT+=("$cmd ($pkg)")
+    if ! dep_present "$cmd" "$pkg"; then
+        if [ "$cmd" = "-" ]; then MISSING_OPT+=("$pkg"); else MISSING_OPT+=("$cmd ($pkg)"); fi
+        MISSING_OPT_PKGS+=("$pkg")
     fi
 done
 
@@ -206,6 +331,24 @@ if [ ${#MISSING_OPT[@]} -gt 0 ]; then
     for dep in "${MISSING_OPT[@]}"; do
         echo "    - $dep"
     done
+    if [ "$OS" = "arch" ]; then
+        echo "  Установить: yay -S --needed ${MISSING_OPT_PKGS[*]}"
+    else
+        echo "  Установить: sudo dnf install ${MISSING_OPT_PKGS[*]}"
+    fi
+    echo
+fi
+
+# Шрифт JetBrainsMono Nerd Font: на Fedora его нет в репозиториях
+# (grep без -q: с pipefail ранний выход grep обрывает fc-list по SIGPIPE и проверка ложно проваливается)
+if command -v fc-list >/dev/null 2>&1 && ! fc-list : family 2>/dev/null | grep -i 'JetBrainsMono Nerd' >/dev/null; then
+    echo "  [ИНФОРМАЦИЯ] Не найден шрифт JetBrainsMono Nerd Font (иконки панели и экрана блокировки)."
+    if [ "$OS" = "arch" ]; then
+        echo "  Установить: sudo pacman -S ttf-jetbrains-mono-nerd"
+    else
+        echo "  Скачайте JetBrainsMono.zip со страницы https://github.com/ryanoasis/nerd-fonts/releases/latest,"
+        echo "  распакуйте в ~/.local/share/fonts/JetBrainsMonoNerd и выполните: fc-cache -f"
+    fi
     echo
 fi
 
