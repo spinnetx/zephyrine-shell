@@ -12,7 +12,7 @@
 """
 import re
 
-from . import autostart, binds, xkb
+from . import autostart, binds, color, xkb
 
 HEADER = "-- СГЕНЕРИРОВАНО zephyrine-settings из settings/settings.json. Не править вручную."
 RGBA_RE = re.compile(r"^rgba\([0-9a-fA-F]{8}\)$")
@@ -25,6 +25,17 @@ DEFAULTS = {
     "hypr.borders.style": "legacy",
     "hypr.borders.size": 2,
     "hypr.glassOpacity": 0.7,
+    "hypr.titlebar.colors": "theme",
+    "hypr.titlebar.custom": {
+        "close": "rgba(f7768eff)",
+        "float": "rgba(bb9af7ff)",
+        "inactive": "rgba(7f88b5ff)",
+        "background": "rgba(1c1d2bee)",
+    },
+    "hypr.titlebar.buttonSize": 13,
+    "hypr.titlebar.buttonsAlign": "right",
+    "hypr.titlebar.iconOnHover": True,
+    "appearance.fonts.shell.family": "JetBrainsMono Nerd Font",
     "input.layouts": [{"layout": "pl", "variant": ""}, {"layout": "ru", "variant": ""}],
     "input.switchOption": "grp:alt_shift_toggle",
     "input.extraOptions": [],
@@ -113,6 +124,85 @@ def borders(values, ctx):
     raise HyprError("hypr.borders.style: неизвестный стиль %r" % (style,))
 
 
+TITLEBAR_CUSTOM_KEYS = ("close", "float", "inactive", "background")
+# Действия кнопок: как раньше в hyprland.lua.
+TITLEBAR_CLOSE_ACTION = "hyprctl dispatch 'hl.dsp.window.close()'"
+TITLEBAR_FLOAT_ACTION = "hyprctl dispatch 'hl.dsp.window.float({ action = \"toggle\" })'"
+TITLEBAR_DBLCLICK = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\" })'"
+
+
+def _on_color(rgba):
+    """rgba(rrggbbaa) -> rgba(ffffffff-подобный) цвет значка, читаемый на этой кнопке (тёмный или светлый)."""
+    hexv = rgba[5:11]
+    return "rgba(%sff)" % color.pick_on_color(hexv).lstrip("#").lower()
+
+
+def titlebar_colors(values, ctx):
+    """-> dict цветов заголовка: close, float, inactive, background, text (rgba) и значки close_fg, float_fg.
+    colors=theme: из палитры ctx (error / primary / outline / surfaceContainer ee / onSurface ee), значки - onError/onPrimary;
+    colors=custom: из hypr.titlebar.custom, значки подбираются по контрасту."""
+    mode = values.get("hypr.titlebar.colors", DEFAULTS["hypr.titlebar.colors"])
+    if mode == "theme":
+        c = {
+            "close": "rgba(%sff)" % _hex6(ctx, "error"),
+            "float": "rgba(%sff)" % _hex6(ctx, "primary"),
+            "inactive": "rgba(%sff)" % _hex6(ctx, "outline"),
+            "background": "rgba(%see)" % _hex6(ctx, "surfaceContainer"),
+            "text": "rgba(%see)" % _hex6(ctx, "onSurface"),
+            "close_fg": "rgba(%sff)" % _hex6(ctx, "onError"),
+            "float_fg": "rgba(%sff)" % _hex6(ctx, "onPrimary"),
+        }
+        return c
+    if mode == "custom":
+        cu = values.get("hypr.titlebar.custom") or DEFAULTS["hypr.titlebar.custom"]
+        if not isinstance(cu, dict):
+            raise HyprError("hypr.titlebar.custom: нужен объект")
+        c = {k: _rgba(cu.get(k, DEFAULTS["hypr.titlebar.custom"][k]), "hypr.titlebar.custom." + k)
+             for k in TITLEBAR_CUSTOM_KEYS}
+        c["text"] = "rgba(%see)" % color.pick_on_color(c["background"][5:11]).lstrip("#").lower()
+        c["close_fg"] = _on_color(c["close"])
+        c["float_fg"] = _on_color(c["float"])
+        return c
+    raise HyprError("hypr.titlebar.colors: ожидается 'theme' или 'custom', получено %r" % (mode,))
+
+
+def _titlebar_lines(values, ctx):
+    """Внешний вид hyprbars (заголовок окна) и ОБА определения кнопок - только здесь (в hyprland.lua кнопки остаются
+    лишь запасными, если settings.lua нет). Hyprbars сам очищает кнопки перед перезагрузкой конфига, поэтому
+    add_button при каждом reload не даёт дублей. Без плагина ключей plugin.hyprbars нет - блок под проверкой."""
+    c = titlebar_colors(values, ctx)
+    size = lua_int(values.get("hypr.titlebar.buttonSize", DEFAULTS["hypr.titlebar.buttonSize"]), 10, 20,
+                   "hypr.titlebar.buttonSize")
+    align = values.get("hypr.titlebar.buttonsAlign", DEFAULTS["hypr.titlebar.buttonsAlign"])
+    if align not in ("left", "right"):
+        raise HyprError("hypr.titlebar.buttonsAlign: ожидается 'left' или 'right', получено %r" % (align,))
+    on_hover = values.get("hypr.titlebar.iconOnHover", DEFAULTS["hypr.titlebar.iconOnHover"])
+    if not isinstance(on_hover, bool):
+        raise HyprError("hypr.titlebar.iconOnHover: нужно true/false")
+    font = values.get("appearance.fonts.shell.family") or (ctx.get("f") or {}).get("shell", {}).get("family") \
+        or DEFAULTS["appearance.fonts.shell.family"]
+    if not isinstance(font, str) or not font.strip():
+        raise HyprError("appearance.fonts.shell.family: нужна непустая строка")
+    # Шрифт шелла (Nerd Font): значки кнопок - глифы Nerd Font, hyprbars рисует их тем же шрифтом, что и заголовок.
+    return [
+        "-- Заголовок окон hyprbars (hypr.titlebar.*): цвета из темы или свои; кнопки определяются только здесь",
+        "if hl.plugin and hl.plugin.hyprbars then",
+        "    hl.config({ plugin = { hyprbars = {",
+        "        bar_color = %s," % lua_str(c["background"]),
+        '        ["col.text"] = %s,' % lua_str(c["text"]),
+        "        inactive_button_color = %s," % lua_str(c["inactive"]),
+        "        bar_text_font = %s," % lua_str(font.strip()),
+        "        bar_buttons_alignment = %s," % lua_str(align),
+        "        icon_on_hover = %s," % ("true" if on_hover else "false"),
+        "    } } })",
+        "    hl.plugin.hyprbars.add_button({ bg_color = %s, fg_color = %s, size = %s, icon = %s, action = %s })"
+        % (lua_str(c["close"]), lua_str(c["close_fg"]), size, lua_str("\U000f0156"), lua_str(TITLEBAR_CLOSE_ACTION)),
+        "    hl.plugin.hyprbars.add_button({ bg_color = %s, fg_color = %s, size = %s, icon = %s, action = %s })"
+        % (lua_str(c["float"]), lua_str(c["float_fg"]), size, lua_str("\U000f0614"), lua_str(TITLEBAR_FLOAT_ACTION)),
+        "end",
+    ]
+
+
 def _input_lines(values):
     """Блок `input` - только если клавиатурные настройки отличаются от прописанных в hyprland.lua (pl,ru; Alt+Shift;
     повтор по умолчанию Hyprland 25/600): при дефолтах settings.lua остаётся прежним."""
@@ -198,6 +288,7 @@ def emit(values, ctx, paths=None):
         "-- hyprglass: ключи плагина есть только после его загрузки",
         "if hl.plugin and hl.plugin.hyprglass then hl.plugin.hyprglass.config({ glass_opacity = %s }) end" % glass,
     ]
+    lines.extend(_titlebar_lines(values, ctx))
     lines.extend(_input_lines(values))
     lines.extend(_pointer_lines(values))
     lines.extend(_cursor_lines(values))

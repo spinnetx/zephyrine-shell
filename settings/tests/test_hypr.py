@@ -34,6 +34,19 @@ DEFAULT_TEXT = (
     '    inactive_border = "rgba(595959aa)" } } })\n'
     "-- hyprglass: ключи плагина есть только после его загрузки\n"
     "if hl.plugin and hl.plugin.hyprglass then hl.plugin.hyprglass.config({ glass_opacity = 0.7 }) end\n"
+    "-- Заголовок окон hyprbars (hypr.titlebar.*): цвета из темы или свои; кнопки определяются только здесь\n"
+    "if hl.plugin and hl.plugin.hyprbars then\n"
+    "    hl.config({ plugin = { hyprbars = {\n"
+    '        bar_color = "rgba(1c1d2bee)",\n'
+    '        ["col.text"] = "rgba(e8e8f0ee)",\n'
+    '        inactive_button_color = "rgba(7f88b5ff)",\n'
+    '        bar_text_font = "JetBrainsMono Nerd Font",\n'
+    '        bar_buttons_alignment = "right",\n'
+    "        icon_on_hover = true,\n"
+    "    } } })\n"
+    '    hl.plugin.hyprbars.add_button({ bg_color = "rgba(f7768eff)", fg_color = "rgba(4a0d17ff)", size = 13, icon = "\U000f0156", action = "hyprctl dispatch \'hl.dsp.window.close()\'" })\n'
+    '    hl.plugin.hyprbars.add_button({ bg_color = "rgba(bb9af7ff)", fg_color = "rgba(2a1a33ff)", size = 13, icon = "\U000f0614", action = "hyprctl dispatch \'hl.dsp.window.float({ action = \\"toggle\\" })\'" })\n'
+    "end\n"
     "-- Режим окон: тайловый (hypr.windowMode). Заголовки hyprbars только у плавающих окон\n"
     'hl.window_rule({ name = "default-floating-mode", enabled = false })\n'
     'if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true }) end\n'
@@ -171,6 +184,53 @@ class EmitText(unittest.TestCase):
     def test_lua_str_escaping(self):
         self.assertEqual(hypr.lua_str('a"b\\c\nd'), '"a\\"b\\\\c\\nd"')
 
+    def test_titlebar_theme_colors(self):
+        t = gen()
+        self.assertIn('bg_color = "rgba(f7768eff)"', t)       # закрыть = error темы
+        self.assertIn('bg_color = "rgba(bb9af7ff)"', t)       # плавающий = primary
+        self.assertIn('bar_color = "rgba(1c1d2bee)"', t)      # surfaceContainer
+        self.assertIn('inactive_button_color = "rgba(7f88b5ff)"', t)  # outline
+        self.assertIn("icon_on_hover = true", t)
+        self.assertIn('bar_buttons_alignment = "right"', t)
+
+    def test_titlebar_follows_accent_and_mode(self):
+        t = gen({"appearance.accent": "#ff00ff"})
+        self.assertIn('bg_color = "rgba(ff00ffff)"', t)
+        self.assertNotEqual(gen({"appearance.mode": "light"}), gen())
+        self.assertNotIn('bar_color = "rgba(1c1d2bee)"', gen({"appearance.mode": "light"}))
+
+    def test_titlebar_custom_colors(self):
+        cu = {"close": "rgba(AA0000ff)", "float": "rgba(00AA00ff)", "inactive": "rgba(777777ff)",
+              "background": "rgba(101010cc)"}
+        t = gen({"hypr.titlebar.colors": "custom", "hypr.titlebar.custom": cu})
+        self.assertIn('bg_color = "rgba(aa0000ff)"', t)
+        self.assertIn('bg_color = "rgba(00aa00ff)"', t)
+        self.assertIn('inactive_button_color = "rgba(777777ff)"', t)
+        self.assertIn('bar_color = "rgba(101010cc)"', t)
+        self.assertNotIn("rgba(f7768eff)", t)
+        # тема игнорирует custom
+        self.assertEqual(gen({"hypr.titlebar.custom": cu}), gen())
+
+    def test_titlebar_size_align_hover(self):
+        t = gen({"hypr.titlebar.buttonSize": 18, "hypr.titlebar.buttonsAlign": "left", "hypr.titlebar.iconOnHover": False})
+        self.assertEqual(t.count("size = 18,"), 2)
+        self.assertIn('bar_buttons_alignment = "left"', t)
+        self.assertIn("icon_on_hover = false", t)
+        for n in (10, 20):
+            self.assertEqual(gen({"hypr.titlebar.buttonSize": n}).count("size = %d," % n), 2)
+
+    def test_titlebar_font_from_settings(self):
+        self.assertIn('bar_text_font = "Fira Code Nerd Font"', gen({"appearance.fonts.shell.family": "Fira Code Nerd Font"}))
+
+    def test_titlebar_invalid_rejected(self):
+        for over in ({"hypr.titlebar.buttonSize": 9}, {"hypr.titlebar.buttonSize": 21}, {"hypr.titlebar.buttonSize": 12.5},
+                     {"hypr.titlebar.buttonsAlign": "top"}, {"hypr.titlebar.iconOnHover": "yes"},
+                     {"hypr.titlebar.colors": "neon"},
+                     {"hypr.titlebar.colors": "custom", "hypr.titlebar.custom": {"close": "red", "float": "rgba(00aa00ff)",
+                                                                                 "inactive": "rgba(777777ff)", "background": "rgba(101010cc)"}}):
+            with self.subTest(over=over), self.assertRaises(hypr.HyprError):
+                gen(over)
+
     def test_stable_numbers(self):
         self.assertEqual(hypr.lua_num(0.7, 0.3, 1.0, "x"), "0.7")
         self.assertEqual(hypr.lua_num(1, 0.3, 1.0, "x"), "1.0")
@@ -184,7 +244,8 @@ class Syntax(unittest.TestCase):
                     {"hypr.borders.style": "custom", "hypr.borders.custom": {
                         "active": ["rgba(112233ff)", "rgba(445566ff)", "rgba(778899ff)"], "angle": 360,
                         "inactive": "rgba(00000000)"}},
-                    {"appearance.windowRounding": 0, "hypr.borders.size": 0, "hypr.glassOpacity": 0.3}]
+                    {"appearance.windowRounding": 0, "hypr.borders.size": 0, "hypr.glassOpacity": 0.3},
+                    {"hypr.titlebar.colors": "custom", "hypr.titlebar.buttonsAlign": "left", "hypr.titlebar.iconOnHover": False}]
         with tempfile.TemporaryDirectory(prefix="zs-s18-") as td:
             for i, over in enumerate(variants):
                 f = os.path.join(td, "v%d.lua" % i)
@@ -222,13 +283,21 @@ class MockRun(unittest.TestCase):
         d = run_mock([self.lua(gen())])
         self.assertEqual(d["errors"], [])
         self.assertEqual([c["fn"] for c in d["calls"]],
-                         ["config", "config", "plugin.hyprglass.config", "window_rule", "window_rule", "window_rule"])
+                         ["config", "config", "plugin.hyprglass.config", "config",
+                          "plugin.hyprbars.add_button", "plugin.hyprbars.add_button",
+                          "window_rule", "window_rule", "window_rule"])
         self.assertEqual(d["config"], {
             "decoration.rounding": 10,
             "general.border_size": 2,
             "general.col.active_border": {"colors": ["rgba(33ccffee)", "rgba(00ff99ee)"], "angle": 45},
             "general.col.inactive_border": "rgba(595959aa)",
             "plugin.hyprglass.glass_opacity": 0.7,
+            "plugin.hyprbars.bar_color": "rgba(1c1d2bee)",
+            "plugin.hyprbars.col.text": "rgba(e8e8f0ee)",
+            "plugin.hyprbars.inactive_button_color": "rgba(7f88b5ff)",
+            "plugin.hyprbars.bar_text_font": "JetBrainsMono Nerd Font",
+            "plugin.hyprbars.bar_buttons_alignment": "right",
+            "plugin.hyprbars.icon_on_hover": True,
         })
         d_auto = run_mock([self.lua(gen({"autostart": [{"id": "x", "name": "X", "cmd": "true", "enabled": True, "delaySec": 0}]}))])
         self.assertIn("on", [c["fn"] for c in d_auto["calls"]])
@@ -236,6 +305,8 @@ class MockRun(unittest.TestCase):
     def test_without_plugin_no_glass_call(self):
         d = run_mock([self.lua(gen())], plugin=False)
         self.assertEqual(d["errors"], [])
+        self.assertNotIn("plugin.hyprbars.add_button", [c["fn"] for c in d["calls"]])
+        self.assertFalse([k for k in d["config"] if k.startswith("plugin.hyprbars.")])
         self.assertNotIn("plugin.hyprglass.config", [c["fn"] for c in d["calls"]])
         self.assertNotIn("plugin.hyprglass.glass_opacity", d["config"])
 
@@ -271,7 +342,34 @@ class MockRun(unittest.TestCase):
             with self.subTest(key=k):
                 self.assertIn(k, a["config"])
                 self.assertEqual(b["config"][k], a["config"][k])
-        self.assertEqual(b["config"], a["config"])  # и ничего лишнего (например dark.*) не изменилось
+        # Цвета/шрифт/кнопки hyprbars теперь из темы (hypr.titlebar.*), а не из запасных значений hyprland.lua:
+        # их сравниваем отдельно, всё остальное должно совпасть.
+        strip = lambda c: {k: v for k, v in c.items() if k not in b_tb}  # noqa: E731
+        b_tb = {k for k in b["config"] if k.startswith("plugin.hyprbars.")} - {
+            k for k in a["config"] if k.startswith("plugin.hyprbars.") and a["config"][k] == b["config"].get(k)}
+        self.assertEqual(strip(b["config"]), strip(a["config"]))  # и ничего лишнего (например dark.*) не изменилось
+        for k in ("plugin.hyprbars.bar_height", "plugin.hyprbars.bar_padding", "plugin.hyprbars.on_double_click"):
+            self.assertEqual(b["config"][k], a["config"][k])
+
+    @unittest.skipUnless(os.path.isfile(LIVE), "нет живого hyprland.lua в репо")
+    def test_buttons_defined_once(self):
+        """Кнопки заголовка: с settings.lua - только его две; без settings.lua - две запасные из hyprland.lua; дублей нет."""
+        env = dict(os.environ, XDG_CONFIG_HOME=self.tmp)
+        hypr_dir = os.path.join(self.tmp, "hypr")
+        os.makedirs(hypr_dir)
+        buttons = lambda d: [c for c in d["calls"] if c["fn"] == "plugin.hyprbars.add_button"]  # noqa: E731
+        d = run_mock([LIVE], env=env)  # settings.lua нет
+        if d["errors"]:
+            self.skipTest("hyprland.lua не исполняется в моке: %s" % d["errors"])
+        self.assertEqual(len(buttons(d)), 2)
+        with open(os.path.join(hypr_dir, "settings.lua"), "w", encoding="utf-8") as f:
+            f.write(gen())
+        d = run_mock([LIVE], env=env)  # hyprland.lua сам подключает settings.lua
+        self.assertEqual(d["errors"], [])
+        bs = buttons(d)
+        self.assertEqual(len(bs), 2)
+        self.assertEqual(bs[0]["args"][0]["bg_color"], "rgba(f7768eff)")
+        self.assertEqual(bs[0]["args"][0]["size"], 13)
 
 
 def patch_added_lines():
@@ -296,10 +394,16 @@ class PatchContent(unittest.TestCase):
         # Размер окна центра управления запоминает оболочка (Persist): правило не должно его навязывать.
         self.assertNotIn('size   = "1040 700"', added)
 
-    def test_patch_removes_nothing(self):
+    def test_patch_removes_only_hyprbars_buttons(self):
+        """Патч ничего не удаляет, кроме двух add_button из hyprland.lua (теперь они в settings.lua)."""
         with open(PATCH, encoding="utf-8") as f:
             body = f.read().split("\n--- ", 1)[1]
-        self.assertEqual([ln for ln in body.splitlines() if ln.startswith("-") and not ln.startswith("---")], [])
+        removed = [ln[1:] for ln in body.splitlines() if ln.startswith("-") and not ln.startswith("---")]
+        self.assertTrue(removed)
+        self.assertEqual(sum(1 for ln in removed if "hl.plugin.hyprbars.add_button" in ln), 2)
+        self.assertNotIn("hl.window_rule", "\n".join(removed))
+        added = "\n".join(patch_added_lines())
+        self.assertIn("если settings.lua нет", added)
 
     @unittest.skipUnless(shutil.which("patch"), "patch не найден")
     def test_applies_to_live_file(self):

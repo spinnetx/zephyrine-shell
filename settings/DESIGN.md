@@ -692,6 +692,11 @@ if hl.plugin and hl.plugin.hyprglass then hl.plugin.hyprglass.config({ glass_opa
 | `hypr.borders.size` | integer 0–4 | 2 | hypr | v1 |
 | `hypr.borders.custom` | object `{active:[rgba…], angle, inactive}` | текущие значения | hypr | v1 |
 | `hypr.glassOpacity` | number 0.3–1 | 0.7 | hypr (hyprglass) | v1.1 |
+| `hypr.titlebar.colors` | enum theme/custom | `theme` | hypr (hyprbars) | v1.1 |
+| `hypr.titlebar.custom` | object `{close, float, inactive, background}` (rgba) | цвета темы по умолчанию | hypr (hyprbars) | v1.1 |
+| `hypr.titlebar.buttonSize` | integer 10–20 | 13 | hypr (hyprbars) | v1.1 |
+| `hypr.titlebar.buttonsAlign` | enum right/left | `right` | hypr (hyprbars) | v1.1 |
+| `hypr.titlebar.iconOnHover` | boolean | true | hypr (hyprbars) | v1.1 |
 | `appearance.fonts.shell.family` / `.size` | font (Nerd) / integer 10–16 | JetBrainsMono Nerd Font / 13 | бар (Config) | v1.1 |
 | `appearance.fonts.ui.family` / `.size` | font / integer 8–14 | Inter / 10 | gtk settings.ini, gsettings, qt6ct | v1.1 |
 | `appearance.fonts.mono.family` / `.size` | font mono / integer 8–16 | JetBrainsMono Nerd Font / 11 | kitty, zathura, qt6ct fixed, obsidian, gsettings | v1.1 |

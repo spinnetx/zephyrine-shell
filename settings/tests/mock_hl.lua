@@ -144,7 +144,9 @@ if plugin_enabled then
             end,
         },
         hyprbars = {
-            add_button = function(tbl) end,  -- кнопки заголовка на состояние не влияют
+            add_button = function(tbl)  -- кнопки заголовка: только в журнал вызовов (на состояние конфига не влияют)
+                calls[#calls + 1] = { fn = "plugin.hyprbars.add_button", args = { copy(tbl) } }
+            end,
         },
     }
 else

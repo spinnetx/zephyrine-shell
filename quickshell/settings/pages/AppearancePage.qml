@@ -32,7 +32,12 @@ Item {
         "appearance.kittyOpacity": 0.7,
         "hypr.borders.size": 2,
         "hypr.borders.style": "legacy",
-        "hypr.borders.custom": { active: ["rgba(33ccffee)", "rgba(00ff99ee)"], angle: 45, inactive: "rgba(595959aa)" }
+        "hypr.borders.custom": { active: ["rgba(33ccffee)", "rgba(00ff99ee)"], angle: 45, inactive: "rgba(595959aa)" },
+        "hypr.titlebar.colors": "theme",
+        "hypr.titlebar.custom": { close: "rgba(f7768eff)", float: "rgba(bb9af7ff)", inactive: "rgba(7f88b5ff)", background: "rgba(1c1d2bee)" },
+        "hypr.titlebar.buttonSize": 13,
+        "hypr.titlebar.buttonsAlign": "right",
+        "hypr.titlebar.iconOnHover": true
     })
     // Ключи, которые бар умеет показывать вживую через Prefs.preview.
     readonly property var liveKeys: [
@@ -752,6 +757,8 @@ Item {
                     }
                 }
             }
+
+            TitlebarCard { width: parent.width; page: root; visible: root.tab === "style" }
 
             WallpaperCard {
                 width: parent.width

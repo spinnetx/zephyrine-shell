@@ -239,7 +239,8 @@ if hl.plugin and hl.plugin.hyprglass then
     })
 end
 
--- hyprbars: заголовок окна (только для плавающих окон)
+-- hyprbars: заголовок окна (только для плавающих окон). Цвета, шрифт и кнопки при наличии settings.lua задаёт он
+-- (Центр управления → Внешний вид → Оформление → «Заголовок окон»); ниже — запасные значения.
 if hl.plugin and hl.plugin.hyprbars then
     hl.config({
         plugin = {
@@ -258,21 +259,30 @@ if hl.plugin and hl.plugin.hyprbars then
         },
     })
 
-    hl.plugin.hyprbars.add_button({
-        bg_color = "rgba(f7768eff)",
-        fg_color = "rgba(141414ff)",
-        size = 15,
-        icon = "󰅖",
-        action = [[hyprctl dispatch 'hl.dsp.window.close()']],
-    })
+    -- Кнопки заголовка (закрыть / плавающий режим) и цвета «точек темы» определяет сгенерированный settings.lua
+    -- (hypr.titlebar.*, ниже по файлу): add_button добавляет кнопку, а hyprbars очищает их при каждой перезагрузке
+    -- конфига, поэтому определять кнопки нужно ровно в одном месте. Здесь — запасные кнопки, только если settings.lua нет.
+    local zsHypr = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/settings.lua"
+    local zsFile = io.open(zsHypr, "r")
+    if zsFile then
+        zsFile:close()
+    else
+        hl.plugin.hyprbars.add_button({
+            bg_color = "rgba(f7768eff)",
+            fg_color = "rgba(141414ff)",
+            size = 15,
+            icon = "󰅖",
+            action = [[hyprctl dispatch 'hl.dsp.window.close()']],
+        })
 
-    hl.plugin.hyprbars.add_button({
-        bg_color = "rgba(9ece6aff)",
-        fg_color = "rgba(141414ff)",
-        size = 15,
-        icon = "󰘔",
-        action = [[hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })']],
-    })
+        hl.plugin.hyprbars.add_button({
+            bg_color = "rgba(9ece6aff)",
+            fg_color = "rgba(141414ff)",
+            size = 15,
+            icon = "󰘔",
+            action = [[hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })']],
+        })
+    end
 
     -- Базовое поведение hyprbars: в тайловом режиме скрывать заголовок у неплавающих окон.
     -- Динамически управляется центром управления (hypr.windowMode в settings.lua):

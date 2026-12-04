@@ -32,3 +32,4 @@ BindsCard BindsCard.qml
 AutostartCard AutostartCard.qml
 BarCard BarCard.qml
 OverviewCard OverviewCard.qml
+TitlebarCard TitlebarCard.qml

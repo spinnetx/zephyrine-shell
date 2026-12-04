@@ -244,6 +244,91 @@
             "stage": "v1.1",
             "doc": "Стекло hyprglass (plugin.hyprglass.glass_opacity)."
         },
+        "hypr.titlebar.colors": {
+            "type": "enum",
+            "default": "theme",
+            "enum": [
+                "theme",
+                "custom"
+            ],
+            "targets": [
+                "hypr"
+            ],
+            "live": false,
+            "stage": "v1.1",
+            "doc": "Цвета заголовка окон (hyprbars): theme = из палитры темы (закрыть = error, плавающий = primary, неактивные = outline, фон = surfaceContainer, текст = onSurface); custom = hypr.titlebar.custom."
+        },
+        "hypr.titlebar.custom": {
+            "type": "object",
+            "default": {
+                "close": "rgba(f7768eff)",
+                "float": "rgba(bb9af7ff)",
+                "inactive": "rgba(7f88b5ff)",
+                "background": "rgba(1c1d2bee)"
+            },
+            "items": {
+                "close": {
+                    "type": "string",
+                    "pattern": "^rgba\\([0-9a-fA-F]{8}\\)$"
+                },
+                "float": {
+                    "type": "string",
+                    "pattern": "^rgba\\([0-9a-fA-F]{8}\\)$"
+                },
+                "inactive": {
+                    "type": "string",
+                    "pattern": "^rgba\\([0-9a-fA-F]{8}\\)$"
+                },
+                "background": {
+                    "type": "string",
+                    "pattern": "^rgba\\([0-9a-fA-F]{8}\\)$"
+                }
+            },
+            "targets": [
+                "hypr"
+            ],
+            "live": false,
+            "stage": "v1.1",
+            "doc": "Свои цвета заголовка (при colors=custom), rgba(rrggbbaa): close - кнопка закрытия, float - кнопка плавающего режима, inactive - кнопки неактивного окна, background - фон полосы."
+        },
+        "hypr.titlebar.buttonSize": {
+            "type": "integer",
+            "default": 13,
+            "min": 10,
+            "max": 20,
+            "step": 1,
+            "unit": "px",
+            "targets": [
+                "hypr"
+            ],
+            "live": false,
+            "stage": "v1.1",
+            "doc": "Диаметр кнопок заголовка окон (hyprbars add_button.size)."
+        },
+        "hypr.titlebar.buttonsAlign": {
+            "type": "enum",
+            "default": "right",
+            "enum": [
+                "right",
+                "left"
+            ],
+            "targets": [
+                "hypr"
+            ],
+            "live": false,
+            "stage": "v1.1",
+            "doc": "Сторона заголовка окна, где стоят кнопки (hyprbars bar_buttons_alignment)."
+        },
+        "hypr.titlebar.iconOnHover": {
+            "type": "boolean",
+            "default": true,
+            "targets": [
+                "hypr"
+            ],
+            "live": false,
+            "stage": "v1.1",
+            "doc": "Значок на кнопке заголовка только при наведении (hyprbars icon_on_hover)."
+        },
         "appearance.fonts.shell.family": {
             "type": "font",
             "default": "JetBrainsMono Nerd Font",
