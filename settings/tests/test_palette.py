@@ -112,5 +112,34 @@ class PaletteTests(unittest.TestCase):
             self.assertEqual(palette.check_values(paths, schema, {"appearance.accent": "#101030"}), [])
 
 
+
+class LockLayoutTests(unittest.TestCase):
+    """lock_context: геометрия hyprlock под логическое разрешение монитора."""
+
+    def test_default_is_original_1920x1080_layout(self):
+        l = palette.lock_context({})
+        self.assertEqual((l["k"], l["pillW"], l["pillY"], l["timeX"], l["dateX"], l["batX"], l["kbdX"]),
+                         (1.0, 1908, 514, -914, -740, 898, 814))
+        self.assertEqual((l["cardW"], l["cardH"], l["inputW"], l["clockFont"]), (460, 330, 400, 96))
+
+    def test_hidpi_monitor_uses_logical_size(self):
+        mons = [{"match": "eDP-1", "enabled": True, "mode": "3456x2160@120", "scale": 1.5, "transform": 0}]
+        l = palette.lock_context({"display.monitors": mons})
+        self.assertEqual((l["width"], l["height"], l["k"]), (2304, 1440, 1.2))
+        self.assertEqual(l["pillW"], 2304 - 14)          # отступ 6·k с каждой стороны
+        self.assertEqual(l["pillY"], 720 - 31)           # H/2 - 26·k
+        self.assertEqual((l["cardW"], l["inputW"], l["clockFont"]), (552, 480, 115))
+
+    def test_disabled_and_rotated_monitors(self):
+        mons = [{"match": "HDMI-A-1", "enabled": False, "mode": "3840x2160@60", "scale": 1},
+                {"match": "DP-1", "mode": "2560x1440@60", "scale": 1, "transform": 1}]
+        l = palette.lock_context({"display.monitors": mons})
+        self.assertEqual((l["width"], l["height"]), (1440, 2560))
+        self.assertAlmostEqual(l["k"], 0.75)
+
+    def test_monitor_without_mode_falls_back(self):
+        l = palette.lock_context({"display.monitors": [{"match": "eDP-1", "mode": None}]})
+        self.assertEqual((l["width"], l["height"], l["k"]), (1920, 1080, 1.0))
+
 if __name__ == "__main__":
     unittest.main()

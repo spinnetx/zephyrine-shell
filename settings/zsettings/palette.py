@@ -17,6 +17,7 @@
 import copy
 import json
 import os
+import re
 
 from . import color, idle
 
@@ -217,9 +218,67 @@ def build_context(scheme, roles, values, defaults=None, meta=None):
         "idle": idle.build_idle_context(vals),
         "meta": dict(DEFAULT_META, **(meta or {})),
         "m": mode_context(vals),
+        "lock": lock_context(vals),
     }
     ctx["hypr"]["rounding"] = vals.get("appearance.windowRounding", 10)
     return ctx
+
+
+LOCK_BASE_W, LOCK_BASE_H = 1920, 1080  # экран, под который нарисован hyprlock.conf.tmpl
+
+
+def _lock_screen(values):
+    """-> (W, H) логического разрешения первого включённого монитора из display.monitors
+    ("3456x2160@120", scale 1.5 -> 2304x1440; transform 1/3/5/7 меняет оси местами).
+    Нет мониторов или режима ("preferred") -> базовые 1920x1080."""
+    for m in values.get("display.monitors") or []:
+        if not isinstance(m, dict) or m.get("disabled") or m.get("enabled") is False:
+            continue
+        mt = re.match(r"^\s*(\d+)x(\d+)", str(m.get("mode") or ""))
+        if not mt:
+            continue
+        try:
+            scale = float(m.get("scale") or 1) or 1.0
+        except (TypeError, ValueError):
+            scale = 1.0
+        w, h = int(mt.group(1)) / scale, int(mt.group(2)) / scale
+        if int(m.get("transform") or 0) % 2 == 1:
+            w, h = h, w
+        return w, h
+    return float(LOCK_BASE_W), float(LOCK_BASE_H)
+
+
+def lock_context(values):
+    """Пространство `lock` для hyprlock.conf.tmpl: геометрия под логическое разрешение монитора.
+
+    Все виджеты hyprlock отцентрованы (halign/valign = center, y вверх - плюс). Верхняя пилюля
+    тянется на всю ширину экрана, её элементы держат отступы от краёв; размеры, шрифты и отступы
+    масштабируются на k = min(W/1920, H/1080). При 1920x1080 значения совпадают с исходным макетом.
+    """
+    w, h = _lock_screen(values)
+    k = min(w / LOCK_BASE_W, h / LOCK_BASE_H)
+
+    def s(v):
+        return int(round(v * k))
+
+    hw, hh = w / 2.0, h / 2.0
+    return {
+        "k": round(k, 4), "width": int(round(w)), "height": int(round(h)),
+        # верхняя пилюля: отступ 6 от краёв, высота 40
+        "pillW": int(round(w - 12 * k)), "pillH": s(40), "pillR": s(14), "pillY": int(round(hh - 26 * k)),
+        "timeX": int(round(-hw + 46 * k)), "timeFont": s(16),
+        "dateX": int(round(-hw + 220 * k)), "dateFont": s(12),
+        "smallH": s(28), "smallR": s(10), "smallFont": s(11),
+        "batW": s(96), "batX": int(round(hw - 62 * k)),
+        "kbdW": s(56), "kbdX": int(round(hw - 146 * k)),
+        # центр: часы, карточка, аватар, имя, поле, подсказка
+        "clockFont": s(96), "clockY": s(250), "clockShadow": s(4),
+        "cardW": s(460), "cardH": s(330), "cardR": s(18), "cardY": s(-30),
+        "avatar": s(96), "avatarY": s(60),
+        "nameFont": s(15), "nameY": s(-12),
+        "inputW": s(400), "inputH": s(50), "inputR": s(14), "inputY": s(-78),
+        "hintFont": s(10), "hintY": s(-140),
+    }
 
 
 def mode_context(values):

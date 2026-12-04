@@ -942,7 +942,8 @@
             "keys": [
                 "appearance.accent",
                 "appearance.fonts.lock.family",
-                "appearance.mode"
+                "appearance.mode",
+                "display.monitors"
             ],
             "golden": "tests/golden/hyprlock/hyprlock.conf",
             "deployNote": "симлинк",

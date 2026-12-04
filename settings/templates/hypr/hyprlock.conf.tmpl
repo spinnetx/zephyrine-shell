@@ -6,7 +6,8 @@
 #
 # Вид — в языке дизайна бара Quickshell и темы SDDM: сверху плавающая пилюля (дата/время слева,
 # раскладка и батарея справа), по центру карточка с аватаром, именем и полем пароля.
-# Координаты рассчитаны на монитор 1920x1080 (все виджеты привязаны к центру экрана, y вверх — плюс).
+# Геометрия считается генератором под логическое разрешение монитора из display.monitors (пространство lock:
+# макет 1920x1080, масштаб k = min(W/1920, H/1080), верхняя пилюля во всю ширину; все виджеты привязаны к центру экрана, y вверх — плюс).
 # Тексты для виджетов даёт scripts/lock-info.sh (date | battery | name).
 #
 # Файл СГЕНЕРИРОВАН zephyrine-settings из templates/hypr/hyprlock.conf.tmpl — руками не править (правки уйдут при следующем применении).
@@ -34,16 +35,16 @@ background {
     blur_passes = 0
 }
 
-# ---------- Верхняя пилюля: отступ 6 от краёв, высота 40, радиус 14 (как у бара) ----------
-# Центр пилюли по y: 540 - (6 + 20) = 514 от центра экрана.
+# ---------- Верхняя пилюля: отступ 6 от краёв, высота 40, радиус 14 (как у бара; всё ×k) ----------
+# Центр пилюли по y: H/2 - (6 + 20)·k от центра экрана.
 shape {
     monitor =
-    size = 1908, 40
+    size = {{ lock.pillW }}, {{ lock.pillH }}
     color = {{ c.surfaceContainerHigh | rgba:0.85 }}
-    rounding = 14
+    rounding = {{ lock.pillR }}
     border_size = 1
     border_color = {{ c.outlineVariant | rgba:0.5 }}
-    position = 0, 514
+    position = 0, {{ lock.pillY }}
     halign = center
     valign = center
 }
@@ -52,21 +53,21 @@ shape {
 label {
     monitor =
     text = $TIME
-    font_size = 16
+    font_size = {{ lock.timeFont }}
     font_family = {{ f.lock.family }} Bold
     color = {{ c.primary | rgba:1.0 }}
-    position = -914, 514
+    position = {{ lock.timeX }}, {{ lock.pillY }}
     halign = center
     valign = center
 }
 label {
     monitor =
     text = cmd[update:60000] lock-info.sh date
-    font_size = 12
+    font_size = {{ lock.dateFont }}
     font_family = {{ f.lock.family }}
     color = {{ c.onSurfaceVariant | rgba:1.0 }}
     text_align = left
-    position = -740, 514
+    position = {{ lock.dateX }}, {{ lock.pillY }}
     halign = center
     valign = center
 }
@@ -74,22 +75,22 @@ label {
 # Батарея: малая пилюля 96x28, правый край на 8 px левее края пилюли
 shape {
     monitor =
-    size = 96, 28
+    size = {{ lock.batW }}, {{ lock.smallH }}
     color = {{ c.surfaceContainerHighest | rgba:0.9 }}
-    rounding = 10
+    rounding = {{ lock.smallR }}
     border_size = 1
     border_color = {{ c.outlineVariant | rgba:0.5 }}
-    position = 898, 514
+    position = {{ lock.batX }}, {{ lock.pillY }}
     halign = center
     valign = center
 }
 label {
     monitor =
     text = cmd[update:30000] lock-info.sh battery
-    font_size = 11
+    font_size = {{ lock.smallFont }}
     font_family = {{ f.lock.family }}
     color = {{ c.onSurface | rgba:1.0 }}
-    position = 898, 514
+    position = {{ lock.batX }}, {{ lock.pillY }}
     halign = center
     valign = center
 }
@@ -97,22 +98,22 @@ label {
 # Раскладка клавиатуры (индексы соответствуют input.kb_layout = "pl,ru" в hyprland.lua): малая пилюля 56x28
 shape {
     monitor =
-    size = 56, 28
+    size = {{ lock.kbdW }}, {{ lock.smallH }}
     color = {{ c.surfaceContainerHighest | rgba:0.9 }}
-    rounding = 10
+    rounding = {{ lock.smallR }}
     border_size = 1
     border_color = {{ c.outlineVariant | rgba:0.5 }}
-    position = 814, 514
+    position = {{ lock.kbdX }}, {{ lock.pillY }}
     halign = center
     valign = center
 }
 label {
     monitor =
     text = $LAYOUT[PL,RU]
-    font_size = 11
+    font_size = {{ lock.smallFont }}
     font_family = {{ f.lock.family }} Bold
     color = {{ c.primary | rgba:1.0 }}
-    position = 814, 514
+    position = {{ lock.kbdX }}, {{ lock.pillY }}
     halign = center
     valign = center
 }
@@ -123,28 +124,28 @@ label {
 label {
     monitor =
     text = $TIME
-    font_size = 96
+    font_size = {{ lock.clockFont }}
     font_family = {{ f.lock.family }} Bold
     color = {{ c.onSurface | rgba:1.0 }}
     shadow_passes = 3
-    shadow_size = 4
+    shadow_size = {{ lock.clockShadow }}
     shadow_color = {{ c.primaryContainer | rgba:1.0 }}
     shadow_boost = 1.5
-    position = 0, 250
+    position = 0, {{ lock.clockY }}
     halign = center
     valign = center
 }
 
-# ---------- Центральная карточка 460x330, радиус 18; центр на 30 ниже центра экрана ----------
-# Карточка занимает y от +135 до -195.
+# ---------- Центральная карточка 460x330, радиус 18; центр на 30 ниже центра экрана (всё ×k) ----------
+# При k = 1 карточка занимает y от +135 до -195.
 shape {
     monitor =
-    size = 460, 330
+    size = {{ lock.cardW }}, {{ lock.cardH }}
     color = {{ c.surfaceContainerHigh | rgba:0.86 }}
-    rounding = 18
+    rounding = {{ lock.cardR }}
     border_size = 1
     border_color = {{ c.outlineVariant | rgba:0.5 }}
-    position = 0, -30
+    position = 0, {{ lock.cardY }}
     halign = center
     valign = center
 }
@@ -153,11 +154,11 @@ shape {
 image {
     monitor =
     path = ~/.face
-    size = 96
+    size = {{ lock.avatar }}
     rounding = -1
     border_size = 2
     border_color = {{ c.primary | rgba:1.0 }}
-    position = 0, 60
+    position = 0, {{ lock.avatarY }}
     halign = center
     valign = center
 }
@@ -166,10 +167,10 @@ image {
 label {
     monitor =
     text = cmd[update:3600000] lock-info.sh name
-    font_size = 15
+    font_size = {{ lock.nameFont }}
     font_family = {{ f.lock.family }} Bold
     color = {{ c.onSurface | rgba:1.0 }}
-    position = 0, -12
+    position = 0, {{ lock.nameY }}
     halign = center
     valign = center
 }
@@ -177,8 +178,8 @@ label {
 # Поле пароля в стиле Field.qml SDDM-темы: скруглённое, рамка primary, ошибка встроена в поле
 input-field {
     monitor =
-    size = 400, 50
-    rounding = 14
+    size = {{ lock.inputW }}, {{ lock.inputH }}
+    rounding = {{ lock.inputR }}
     outline_thickness = 2
     outer_color = {{ c.primary | rgba:1.0 }}
     inner_color = {{ c.surfaceContainerHighest | rgba:0.9 }}
@@ -198,7 +199,7 @@ input-field {
     fade_on_empty = false
     placeholder_text = <i>Пароль</i>
     fail_text = <i>$FAIL · попыток: $ATTEMPTS</i>
-    position = 0, -78
+    position = 0, {{ lock.inputY }}
     halign = center
     valign = center
 }
@@ -207,10 +208,10 @@ input-field {
 label {
     monitor =
     text = Введите пароль, чтобы разблокировать
-    font_size = 10
+    font_size = {{ lock.hintFont }}
     font_family = {{ f.lock.family }}
     color = {{ c.onSurfaceVariant | rgba:1.0 }}
-    position = 0, -140
+    position = 0, {{ lock.hintY }}
     halign = center
     valign = center
 }
