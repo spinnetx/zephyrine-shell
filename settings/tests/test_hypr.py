@@ -37,6 +37,7 @@ DEFAULT_TEXT = (
     "-- Режим окон: тайловый (hypr.windowMode). Заголовки hyprbars только у плавающих окон\n"
     'hl.window_rule({ name = "default-floating-mode", enabled = false })\n'
     'if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true }) end\n'
+    'if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-settings-tile", match = { title = "^Zephyrine · (Центр управления|Настройки)$" }, ["hyprbars:no_bar"] = true, enabled = true }) end\n'
 )
 
 
@@ -159,10 +160,13 @@ class EmitText(unittest.TestCase):
         self.assertIn('hl.window_rule({ name = "hyprbars-floating-only", enabled = false })', code_float)
         # В режиме float правило no_bar не должно активироваться
         self.assertNotIn('["hyprbars:no_bar"] = true, enabled = true', code_float)
+        # Центр управления: в режиме float заголовок как у всех, в тайловом — без заголовка (он всегда плавающий)
+        self.assertIn('hl.window_rule({ name = "hyprbars-settings-tile", enabled = false })', code_float)
 
         code_tile = gen({"hypr.windowMode": "tile"})
         self.assertIn('hl.window_rule({ name = "default-floating-mode", enabled = false })', code_tile)
         self.assertIn('hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true })', code_tile)
+        self.assertIn('name = "hyprbars-settings-tile", match = { title = "^Zephyrine · (Центр управления|Настройки)$" }, ["hyprbars:no_bar"] = true, enabled = true', code_tile)
 
     def test_lua_str_escaping(self):
         self.assertEqual(hypr.lua_str('a"b\\c\nd'), '"a\\"b\\\\c\\nd"')
@@ -218,7 +222,7 @@ class MockRun(unittest.TestCase):
         d = run_mock([self.lua(gen())])
         self.assertEqual(d["errors"], [])
         self.assertEqual([c["fn"] for c in d["calls"]],
-                         ["config", "config", "plugin.hyprglass.config", "window_rule", "window_rule"])
+                         ["config", "config", "plugin.hyprglass.config", "window_rule", "window_rule", "window_rule"])
         self.assertEqual(d["config"], {
             "decoration.rounding": 10,
             "general.border_size": 2,
@@ -287,8 +291,10 @@ class PatchContent(unittest.TestCase):
         added = "\n".join(patch_added_lines())
         for needle in ('hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(qsIpc .. "settings toggle"), { description = "zp:settings · Центр управления" })',
                        'name  = "zephyrine-settings"', 'match = { title = "^Zephyrine · (Центр управления|Настройки)$" }',
-                       'size   = "1040 700"', "center = true", "float  = true", "pcall(dofile, path)"):
+                       "center = true", "float  = true", "pcall(dofile, path)"):
             self.assertIn(needle, added)
+        # Размер окна центра управления запоминает оболочка (Persist): правило не должно его навязывать.
+        self.assertNotIn('size   = "1040 700"', added)
 
     def test_patch_removes_nothing(self):
         with open(PATCH, encoding="utf-8") as f:

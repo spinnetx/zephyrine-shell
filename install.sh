@@ -222,8 +222,9 @@ else
         "ffmpeg:ffmpeg-free"
         "wl-copy:wl-clipboard"
         "zenity:zenity"
+        "-:hyprland-plugin-hyprbars"
     )
-    # Пакеты, которых нет в репозиториях Fedora, берутся из COPR
+    # Пакеты, которых нет в репозиториях Fedora, берутся из COPR (hyprbars — строка заголовка плавающих окон)
     FEDORA_COPRS=("pm4rcin/Hyprland" "hermitfeather/hyprland-dev")
     MAKE_HINT="sudo dnf install make"
 fi

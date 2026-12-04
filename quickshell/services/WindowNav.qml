@@ -16,6 +16,7 @@ import "gesture-parse.js" as GP
 // пальцами (gestureActive/gestureProgress), а IPC gestureUp/gestureDown от Hyprland (приходят в конце свайпа) игнорируются;
 // иначе работает старый путь — один шаг по IPC. Горизонтальный свайп переключает стол сам Hyprland, обзор следует за активным столом;
 // на стадии 2 карусель ещё и визуально едет за пальцами (gestureCarousel/gestureCarouselOffset), не переключая стол сама.
+// Столы в карусели — только занятые и один пустой (как у Hyprland: пустые столы он удаляет, свайп вправо создаёт новый).
 // Открыт максимум один из трёх режимов; открытие любого закрывает лаунчер, меню питания и попап.
 Singleton {
     id: root
@@ -28,6 +29,8 @@ Singleton {
     property var mruWindows: []
     // Все окна обычных столов (для обзоров), тоже по MRU.
     property var allWindows: []
+    onActiveWorkspaceIdChanged: refreshList()
+    onScreenChanged: refreshList()
     // Целевая стадия обзора (0 — закрыт, 1 — обзор окон, 2 — обзор столов) и существование окна обзора
     // (оно живёт и пока идёт анимация закрытия); overviewAnimating выставляет само окно обзора.
     property int overviewStage: 0
@@ -43,14 +46,14 @@ Singleton {
     // Свайп закончился (стадия уже выставлена): окно обзора доезжает до неё обычной анимацией.
     signal gestureDone()
     property var _sw: null
-    // Карусель столов за горизонтальным свайпом (стадия 2): смещение в столах относительно активного стола, пока оно не доехало
-    // до 0. Реальное переключение делает Hyprland (событие workspacev2 -> followWorkspace вычитает смену стола из смещения).
+    // Карусель столов за горизонтальным свайпом (стадия 2): смещение в позициях списка столов относительно активного стола, пока
+    // оно не доехало до 0. Реальное переключение делает Hyprland (событие workspacev2 -> followWorkspace вычитает смену стола из смещения).
     property bool gestureCarousel: false
     property real gestureCarouselOffset: 0
     // Пальцы отпущены (смещение держится до решения Hyprland или возвращается к 0).
     property bool _carouselHeld: false
     property real _carouselBase: 0
-    // Куда едет карусель после отпускания пальцев (предсказанное решение Hyprland, в столах от активного).
+    // Куда едет карусель после отпускания пальцев (предсказанное решение Hyprland, в позициях списка от активного).
     property real _carouselTarget: 0
     // Сколько ждать смены стола после отпускания, прежде чем считать свайп отменённым Hyprland (мс).
     readonly property int carouselWaitMs: 350
@@ -61,6 +64,11 @@ Singleton {
     // Монитор с фокусом на момент открытия и его активный стол.
     property var screen: Quickshell.screens[0]
     property int activeWorkspaceId: 1
+    // Столы карусели обзора (на стадии 2): занятые столы монитора + текущий + один пустой следующий (GP.wsList), по возрастанию;
+    // activeIdx — позиция активного стола в этом списке. Карусель и смещение свайпа считаются по индексу в списке, не по номеру стола.
+    property var wsList: [1]
+    property real activeIdx: 0
+    property int _listActive: 1
     // false — Alt+Tab показывает окна только текущего монитора, true — всех мониторов.
     property bool altTabAllMonitors: false
 
@@ -170,6 +178,7 @@ Singleton {
         _sig = sig;
         const prevAddr = mruWindows[selectedIndex]?.address;
         allWindows = list;
+        refreshList();
         const mon = screen?.name;
         mruWindows = (altTabAllMonitors || !mon) ? list : list.filter(w => w.monitor === mon);
         if (altTabActive) {
@@ -247,6 +256,37 @@ Singleton {
         _pending = true;
         _pendingMode = mode;
         refresh();
+    }
+
+    // Пересчёт списка столов карусели (окна, монитор или активный стол изменились). Идёт свайп — смещение и цель доезда пересчитываются
+    // так, чтобы карусель не прыгнула (GP.carouselRebase): сдвинувшиеся карточки доезжают сами (Overview), цель остаётся тем же столом.
+    function refreshList() {
+        const mon = screen?.name;
+        const occ = allWindows.filter(w => !mon || w.monitor === mon).map(w => w.workspaceId);
+        const nl = GP.wsList(occ, activeWorkspaceId);
+        const oldL = wsList;
+        const oldA = _listActive;
+        const newA = activeWorkspaceId;
+        if (oldA === newA && GP.listEqual(nl, oldL))
+            return;
+        if (gestureCarousel) {
+            const running = carouselAnim.running;
+            carouselAnim.stop();
+            const r = GP.carouselRebase(oldL, oldA, nl, newA, gestureCarouselOffset, _carouselTarget);
+            gestureCarouselOffset = r.offset;
+            _carouselBase = GP.carouselRebase(oldL, oldA, nl, newA, _carouselBase, 0).offset;
+            _carouselTarget = r.target;
+            _listActive = newA;
+            wsList = nl;
+            activeIdx = GP.wsPos(nl, newA);
+            // Пальцы отпущены: доезжаем к той же цели в новом отсчёте (обычно 0); пальцы на тачпаде — карусель и дальше за ними.
+            if (_carouselHeld || running)
+                carouselGo(_carouselHeld ? _carouselTarget : 0);
+            return;
+        }
+        _listActive = newA;
+        wsList = nl;
+        activeIdx = GP.wsPos(nl, newA);
     }
 
     // --- Alt+Tab ---
@@ -441,7 +481,7 @@ Singleton {
             _carouselBase = gestureCarouselOffset;
             gestureCarousel = true;
         }
-        gestureCarouselOffset = GP.carouselOffset(_sw.dx, _carouselBase, activeWorkspaceId, Config.workspaceCount);
+        gestureCarouselOffset = GP.carouselOffset(_sw.dx, _carouselBase, activeIdx + 1, wsList.length);
     }
 
     // Пальцы отпущены: карусель сразу едет к столу, который выберет Hyprland (GP.carouselPredict — его правила), не дожидаясь
@@ -449,7 +489,7 @@ Singleton {
     function carouselEnd(sw, cancelled) {
         _carouselHeld = true;
         const step = cancelled ? 0 : GP.carouselPredict(sw);
-        carouselGo(step === 0 ? 0 : GP.carouselOffset(-step * GP.WS_DISTANCE, _carouselBase, activeWorkspaceId, Config.workspaceCount));
+        carouselGo(step === 0 ? 0 : GP.carouselOffset(-step * GP.WS_DISTANCE, _carouselBase, activeIdx + 1, wsList.length));
     }
 
     function carouselGo(target) {
@@ -567,21 +607,7 @@ Singleton {
         const fm = Hyprland.focusedMonitor?.name;
         if (Hyprland.monitors.values.length > 1 && fm && fm !== screen?.name)
             return;
-        const k = id - activeWorkspaceId;
-        if (gestureCarousel && k !== 0) {
-            // Hyprland решил: стол сменился на k. Смещение уменьшается на k (центр + смещение остаётся тем же — картинка не
-            // прыгает), затем карусель плавно доезжает к 0 (пальцы уже отпущены) или остаётся за пальцами.
-            const running = carouselAnim.running;
-            carouselAnim.stop();
-            gestureCarouselOffset = GP.carouselCompensate(gestureCarouselOffset, k);
-            _carouselBase = GP.carouselCompensate(_carouselBase, k);
-            _carouselTarget = GP.carouselCompensate(_carouselTarget, k);
-            activeWorkspaceId = id;
-            // Пальцы отпущены: доезжаем к той же цели в новом отсчёте (обычно 0); пальцы на тачпаде — карусель и дальше за ними.
-            if (_carouselHeld || running)
-                carouselGo(_carouselHeld ? _carouselTarget : 0);
-            return;
-        }
+        // Смена стола во время свайпа: смещение карусели пересчитывает refreshList (по onActiveWorkspaceIdChanged).
         activeWorkspaceId = id;
     }
 

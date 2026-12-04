@@ -1,12 +1,14 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import "../"
 import "../services"
 import "../components"
 import "overview-layout.js" as Layout
+import "../services/gesture-parse.js" as GP
 
 // Обзор окон и рабочих столов (IPC windowNav toggleAppOverview/toggleWorkspaceOverview, Super+W / Super+Tab, жесты тачпада).
 // Три стадии (WindowNav.overviewStage): 0 — «реальная» (плитки лежат на местах окон, фон прозрачен), 1 — Exposé (сетка плиток,
@@ -18,8 +20,13 @@ import "overview-layout.js" as Layout
 // Стадия 1: поиск по заголовку/классу (печать сразу фильтрует), стрелки + Enter, клик по плитке — фокус окна, ✕ — закрыть окно.
 // Обзор следует за активным столом монитора (WindowNav.activeWorkspaceId: его меняет и встроенный горизонтальный свайп Hyprland):
 // карусель плавно едет к нему (при горизонтальном свайпе — сразу за пальцами, WindowNav.gestureCarousel), плитки стадии 0 — реальные места окон именно этого стола.
-// Стадия 2: колесо и ←/→ переключают реальный стол на один (карусель едет следом); клик по боковому столу — переключиться и
-// закрыть; Enter — закрыть на текущем; перетаскивание окна центрального стола на боковой переносит окно (обзор остаётся открытым).
+// Стадия 2: в карусели и в полосе миниатюр сверху — только занятые столы монитора, текущий и один пустой следующий
+// (WindowNav.wsList, как у Hyprland: пустые столы он удаляет, свайп за последний создаёт новый); положение карусели — вещественный
+// индекс в этом списке (cpos), карточки столов доезжают на новые индексы анимацией (slot), плитки окон от списка не зависят.
+// Колесо и ←/→ переключают реальный стол на соседний в списке (карусель едет следом); клик по боковому столу или по миниатюре —
+// переключиться (по боковому ещё и закрыть); Enter — закрыть на текущем; перетаскивание окна центрального стола на боковой
+// переносит окно (обзор остаётся открытым). Карточка стола — обои + неинтерактивная копия панели (один экземпляр BarContent
+// на все карточки, ShaderEffectSource) + окна; номера столов — только в полосе миниатюр.
 // Живой свайп тремя пальцами (WindowNav.gestureActive): progress берётся из WindowNav.gestureProgress без анимации, на отпускании
 // доезжает до целевой стадии обычной анимацией.
 // Esc / клик по пустому — закрыть. Окно создаётся через LazyLoader (shell.qml) только на время обзора и анимации закрытия:
@@ -29,7 +36,10 @@ PanelWindow {
 
     readonly property int target: WindowNav.overviewStage
     readonly property int activeWs: WindowNav.activeWorkspaceId
-    readonly property int count: Config.workspaceCount
+    readonly property var wsList: WindowNav.wsList
+    // Сколько карточек создано (номера 1..cardCount): только растёт, чтобы исчезнувший из списка стол успел погаснуть.
+    property int cardCount: 1
+    readonly property int slotMs: Config.animMs + 60
     readonly property int gap: 24
     readonly property int labelH: 30
     readonly property int cardGap: 28
@@ -51,15 +61,39 @@ PanelWindow {
 
     // Центр карусели — активный стол монитора (реальный): целевой стол и плавное (вещественное) положение.
     // wantWs — стол, на который уже отправлено переключение (стрелки/колесо), пока Hyprland не подтвердил событием.
-    readonly property int centerId: Math.max(1, Math.min(count, WindowNav.activeWorkspaceId))
+    // Позиция карусели cpos — вещественный индекс в списке столов (WindowNav.wsList), не номер стола.
+    readonly property int centerId: WindowNav.activeWorkspaceId
     property int wantWs: win.centerId
-    // Пока идёт горизонтальный свайп (и доезжает его хвост), позиция = центр + смещение от пальцев, без анимации.
-    property real cpos: WindowNav.gestureCarousel ? win.centerId + WindowNav.gestureCarouselOffset : win.wantWs
+    // Пока идёт горизонтальный свайп (и доезжает его хвост), позиция = индекс активного стола + смещение от пальцев, без анимации.
+    property real cpos: WindowNav.gestureCarousel ? WindowNav.activeIdx + WindowNav.gestureCarouselOffset : GP.wsPos(win.wsList, win.wantWs)
     property double lastShift: 0
     onCenterIdChanged: win.wantWs = win.centerId
     Behavior on cpos {
         enabled: !WindowNav.gestureCarousel
-        NumberAnimation { duration: Config.animMs + 60; easing.type: Config.animEasing }
+        NumberAnimation { duration: win.slotMs; easing.type: Config.animEasing }
+    }
+    onWsListChanged: win.growCards()
+
+    function growCards() {
+        const m = win.wsList.length > 0 ? win.wsList[win.wsList.length - 1] : 1;
+        if (m > win.cardCount)
+            win.cardCount = m;
+    }
+
+    // Карточка стола по номеру (Repeater cardRep) и её анимированная позиция в списке; для ещё не созданной — позиция в списке.
+    function cardOf(id) {
+        void cardRep.count;
+        return cardRep.itemAt(id - 1);
+    }
+
+    function slotOf(id) {
+        const c = win.cardOf(id);
+        return c ? c.slot : GP.wsPos(win.wsList, id);
+    }
+
+    // Смещение карточки стола от центра карусели (в позициях; 0 — центральная).
+    function dOf(id) {
+        return win.slotOf(id) - win.cpos;
     }
 
     // Перетаскиваемое окно: { address, workspaceId, toplevel, icon, w, h } или null; позиция призрака — в координатах stage.
@@ -72,7 +106,7 @@ PanelWindow {
     readonly property real monY: screen?.y ?? 0
     readonly property real monW: screen?.width ?? 1920
     readonly property real monH: screen?.height ?? 1080
-    readonly property real cardW: Math.min(width * 0.75, (height * 0.74) * monW / monH)
+    readonly property real cardW: Math.min(width * 0.75, (height * 0.68) * monW / monH)
     readonly property real cardH: cardW * monH / monW
 
     // Область сетки Exposé.
@@ -191,6 +225,7 @@ PanelWindow {
     }
 
     Component.onCompleted: {
+        win.growCards();
         win.syncTiles();
         input.forceActiveFocus();
         win.current = win.homeIndex();
@@ -236,7 +271,7 @@ PanelWindow {
 
     // Клик по окну стадии 1 или по окну центральной карточки стадии 2 (окно текущего стола).
     function pickCurrent(w) {
-        if (win.target === 2 && Math.abs(w.workspaceId - win.cpos) > 0.5) {
+        if (win.target === 2 && Math.abs(win.dOf(w.workspaceId)) > 0.5) {
             win.close();
             return;
         }
@@ -252,7 +287,7 @@ PanelWindow {
         win.fadeClose();
     }
 
-    // ←/→ и колесо в обзоре столов: реальное переключение на соседний стол; карусель едет следом (cpos привязан к wantWs).
+    // ←/→ и колесо в обзоре столов: реальное переключение на соседний стол списка; карусель едет следом (cpos привязан к wantWs).
     // Серия событий колеса не должна пролистывать десяток столов за раз.
     function shift(delta) {
         if (win.target !== 2)
@@ -260,10 +295,18 @@ PanelWindow {
         const now = Date.now();
         if (now - win.lastShift < 120)
             return;
-        const id = Math.max(1, Math.min(win.count, win.wantWs + delta));
+        const id = GP.wsStep(win.wsList, win.wantWs, delta);
         if (id === win.wantWs)
             return;
         win.lastShift = now;
+        win.wantWs = id;
+        WindowNav.switchWorkspace(id);
+    }
+
+    // Клик по миниатюре в полосе: реальное переключение на стол, карусель едет следом.
+    function goTo(id) {
+        if (win.target !== 2 || id === win.wantWs)
+            return;
         win.wantWs = id;
         WindowNav.switchWorkspace(id);
     }
@@ -299,7 +342,7 @@ PanelWindow {
 
     // Прямоугольник окна текущего стола внутри его карточки (карточка стола окна — по положению карусели).
     function cardRect(w) {
-        const d = w.workspaceId - win.cpos;
+        const d = win.dOf(w.workspaceId);
         const sc = Layout.cardScale(d, sideScale) * cardW / monW;
         return {
             x: cardCx(d) + ((w.at[0] - monX) - monW / 2) * sc,
@@ -311,10 +354,10 @@ PanelWindow {
 
     // Стол под точкой (в координатах stage) среди карточек, кроме own; 0 — нет.
     function cardAt(px, py, own) {
-        for (let id = 1; id <= count; id++) {
+        for (const id of win.wsList) {
             if (id === own)
                 continue;
-            const d = id - cpos;
+            const d = win.dOf(id);
             const sc = Layout.cardScale(d, sideScale);
             if (Math.abs(px - cardCx(d)) <= cardW * sc / 2 && Math.abs(py - height / 2) <= cardH * sc / 2)
                 return id;
@@ -520,16 +563,196 @@ PanelWindow {
             font.pixelSize: Config.fontSize + 4
         }
 
-        // Карточки столов (стадия 2): только фон, номер и «Пусто»; окна всех столов рисуют общие плитки ниже.
+        // Полоса миниатюр столов сверху (стадия 2): по одной миниатюре занятого стола, текущего и одного пустого следующего.
+        // Миниатюры — схематичные (прямоугольники окон по at/size, без захвата экрана), номер под миниатюрой; рамка текущего стола
+        // едет за вещественной позицией карусели cpos; клик — переключиться на стол.
+        Item {
+            id: strip
+            readonly property real thumbH: 60
+            readonly property real thumbW: strip.thumbH * win.monW / win.monH
+            readonly property real pitch: strip.thumbW + 16
+            readonly property real totalW: Math.max(0, win.wsList.length - 1) * strip.pitch + strip.thumbW
+            readonly property bool overflow: strip.totalW > win.width - 96
+            // Вся полоса по центру; если столов слишком много — полоса едет так, чтобы текущая миниатюра была в центре.
+            readonly property real x0Want: strip.overflow ? win.width / 2 - strip.thumbW / 2 - win.cpos * strip.pitch : (win.width - strip.totalW) / 2
+            property real x0: strip.x0Want
+            Behavior on x0 {
+                enabled: win.ready && !strip.overflow
+                NumberAnimation { duration: win.slotMs; easing.type: Config.animEasing }
+            }
+            y: (Config.barPosition === "top" ? Config.barExtent : 0) + 16
+            width: win.width
+            height: strip.thumbH + 34
+            z: 20
+            opacity: win.s2
+            visible: strip.opacity > 0.01
+
+            Repeater {
+                model: win.cardCount
+
+                delegate: Item {
+                    id: th
+                    required property int index
+                    readonly property int wsId: th.index + 1
+                    readonly property var card: win.cardOf(th.wsId)
+                    readonly property real slot: th.card ? th.card.slot : 0
+                    readonly property real pres: th.card ? th.card.presence : 0
+                    readonly property real near: Math.max(0, 1 - Math.abs(th.slot - win.cpos))
+                    readonly property var wins: win.tileInfos.filter(w => w.workspaceId === th.wsId)
+                    readonly property real sc: strip.thumbW / win.monW
+
+                    x: strip.x0 + th.slot * strip.pitch
+                    width: strip.thumbW
+                    height: strip.height
+                    opacity: th.pres
+                    visible: th.pres > 0.01
+
+                    Rectangle {
+                        width: strip.thumbW
+                        height: strip.thumbH
+                        radius: 7
+                        color: Qt.alpha(Colors.surfaceContainer, 0.92)
+                        border.width: 1
+                        border.color: Qt.alpha(Colors.outline, 0.3)
+
+                        Repeater {
+                            model: th.wins
+
+                            delegate: Rectangle {
+                                id: mini
+                                required property var modelData
+                                x: (mini.modelData.at[0] - win.monX) * th.sc
+                                y: (mini.modelData.at[1] - win.monY) * th.sc
+                                width: Math.max(2, mini.modelData.size[0] * th.sc)
+                                height: Math.max(2, mini.modelData.size[1] * th.sc)
+                                radius: 2
+                                color: Qt.alpha(Colors.fg, 0.14)
+                                border.width: 1
+                                border.color: Qt.alpha(Colors.fg, 0.4)
+
+                                Image {
+                                    anchors.centerIn: parent
+                                    visible: Math.min(mini.width, mini.height) >= 14
+                                    width: Math.min(18, mini.width - 4, mini.height - 4)
+                                    height: width
+                                    sourceSize: Qt.size(36, 36)
+                                    source: mini.modelData.icon
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectFit
+                                }
+                            }
+                        }
+                    }
+
+                    Txt {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: strip.thumbH + 8
+                        text: th.wsId
+                        font.bold: th.near > 0.5
+                        color: Qt.tint(Colors.fgVariant, Qt.alpha(Colors.primary, th.near))
+                    }
+
+                    // Пустой стол: плюс вместо схемы окон.
+                    Txt {
+                        x: (strip.thumbW - width) / 2
+                        y: (strip.thumbH - height) / 2
+                        visible: th.wins.length === 0
+                        text: "+"
+                        color: Colors.fgVariant
+                        opacity: 0.6
+                        font.pixelSize: Config.fontSize + 6
+                    }
+
+                    MouseArea {
+                        width: strip.thumbW
+                        height: strip.height
+                        enabled: win.target === 2 && th.pres > 0.5
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.goTo(th.wsId)
+                    }
+                }
+            }
+
+            // Рамка текущего стола: следует за cpos (вещественно), поэтому плавно едет вместе с каруселью и за пальцами.
+            Rectangle {
+                x: strip.x0 + win.cpos * strip.pitch - 3
+                y: -3
+                width: strip.thumbW + 6
+                height: strip.thumbH + 6
+                radius: 10
+                color: "transparent"
+                border.width: 2
+                border.color: Colors.primary
+            }
+        }
+
+        // Панель для карточек: один экземпляр элементов (в натуральном размере экрана), на карточках — его уменьшенные копии.
+        // Сам скрыт (hideSource), неинтерактивен; существует только пока открыт обзор (окно обзора живёт через LazyLoader).
+        BarContent {
+            id: barSrc
+            readonly property bool vert: Config.barVertical
+            width: barSrc.vert ? Config.barExtent : win.monW
+            height: barSrc.vert ? win.monH : Config.barExtent
+            pos: Config.barPosition
+            vertical: Config.barVertical
+            screen: win.screen
+            enabled: false
+        }
+
+        // Карточки столов (стадия 2): обои, копия панели и «Пусто»; окна всех столов рисуют общие плитки ниже.
+        // Карточка создаётся на каждый номер 1..cardCount, но показана, только пока стол есть в списке (idx >= 0).
         Repeater {
-            model: win.count
+            id: cardRep
+            model: win.cardCount
 
             delegate: Item {
                 id: card
                 required property int index
                 readonly property int wsId: card.index + 1
-                readonly property real d: card.wsId - win.cpos
+                // Позиция стола в списке (-1 — стола в карусели нет) и её анимированное значение slot: при изменении списка
+                // карточки плавно доезжают на новые места, одновременно с cpos, поэтому центральная не дёргается.
+                readonly property int idx: win.wsList.indexOf(card.wsId)
+                property real slot: 0
+                property bool known: false
+                property bool snap: true
+                property real presence: card.idx >= 0 ? 1 : 0
+                readonly property real d: card.slot - win.cpos
                 readonly property bool empty: !win.tileInfos.some(w => w.workspaceId === card.wsId)
+                readonly property real k: win.cardW / win.monW
+
+                Behavior on slot {
+                    enabled: win.ready && !card.snap
+                    NumberAnimation { duration: win.slotMs; easing.type: Config.animEasing }
+                }
+                Behavior on presence {
+                    enabled: win.ready
+                    NumberAnimation { duration: Config.animMs; easing.type: Config.animEasing }
+                }
+
+                function snapTo(v) {
+                    card.snap = true;
+                    card.slot = v;
+                    card.snap = false;
+                }
+
+                onIdxChanged: {
+                    if (card.idx < 0) {
+                        card.known = false;
+                        return;
+                    }
+                    // Новый в списке стол появляется сразу на своём месте (проявляется прозрачностью), а не едет с края.
+                    if (!card.known) {
+                        card.known = true;
+                        card.snapTo(card.idx);
+                    } else {
+                        card.slot = card.idx;
+                    }
+                }
+
+                Component.onCompleted: {
+                    card.known = card.idx >= 0;
+                    card.snapTo(Math.max(0, card.idx));
+                }
 
                 width: win.cardW
                 height: win.cardH
@@ -537,13 +760,62 @@ PanelWindow {
                 y: (stage.height - card.height) / 2
                 z: 5 - Math.min(4, Math.abs(card.d))
                 scale: Layout.cardScale(card.d, win.sideScale)
-                opacity: win.s2 * Layout.cardOpacity(card.d)
+                opacity: win.s2 * Layout.cardOpacity(card.d) * card.presence
                 visible: card.opacity > 0.01
+
+                // Содержимое со скруглением по маске: подложка, обои, копия панели.
+                Item {
+                    id: scene
+                    anchors.fill: parent
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: cardMask
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Qt.alpha(Colors.surfaceContainer, 0.96)
+                    }
+
+                    // Обои рабочего стола (симлинк центра настроек); видео-обои картинкой не читаются — остаётся подложка.
+                    Image {
+                        anchors.fill: parent
+                        source: "file://" + Quickshell.env("HOME") + "/.local/state/zephyrine/wallpaper-desktop"
+                        sourceSize: Qt.size(Math.ceil(win.cardW * (win.screen?.devicePixelRatio ?? 1)), Math.ceil(win.cardH * (win.screen?.devicePixelRatio ?? 1)))
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        smooth: true
+                    }
+
+                    // Уменьшенная копия панели на своём краю экрана.
+                    ShaderEffectSource {
+                        width: barSrc.width * card.k
+                        height: barSrc.height * card.k
+                        x: Config.barPosition === "right" ? card.width - width : 0
+                        y: Config.barPosition === "bottom" ? card.height - height : 0
+                        sourceItem: barSrc
+                        hideSource: true
+                        live: true
+                        smooth: true
+                        mipmap: true
+                        textureSize: Qt.size(Math.ceil(width * (win.screen?.devicePixelRatio ?? 1)), Math.ceil(height * (win.screen?.devicePixelRatio ?? 1)))
+                    }
+                }
+
+                Rectangle {
+                    id: cardMask
+                    anchors.fill: parent
+                    radius: Config.popoutRadius
+                    visible: false
+                    layer.enabled: true
+                }
 
                 Rectangle {
                     anchors.fill: parent
                     radius: Config.popoutRadius
-                    color: Qt.alpha(Colors.surfaceContainer, 0.92)
+                    color: "transparent"
                     border.width: Math.abs(card.d) < 0.5 ? 2 : 1
                     border.color: Math.abs(card.d) < 0.5 ? Colors.primary : Qt.alpha(Colors.outline, 0.3)
                 }
@@ -551,28 +823,26 @@ PanelWindow {
                 // Фон карточки: клик — переключиться на этот стол.
                 MouseArea {
                     anchors.fill: parent
-                    enabled: win.target === 2 && Math.abs(card.d) <= 1.2
+                    enabled: win.target === 2 && Math.abs(card.d) <= 1.2 && card.presence > 0.5
                     cursorShape: Qt.PointingHandCursor
                     onClicked: win.switchTo(card.wsId)
                 }
 
-                Txt {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.margins: 14
-                    z: 5
-                    text: card.wsId
-                    font.pixelSize: 44
-                    font.bold: true
-                    color: Qt.alpha(Colors.fg, 0.55)
-                }
-
-                Txt {
+                Rectangle {
                     anchors.centerIn: parent
                     visible: card.empty
-                    text: "Пусто"
-                    color: Colors.fgVariant
-                    font.pixelSize: Config.fontSize + 6
+                    width: emptyText.implicitWidth + 28
+                    height: emptyText.implicitHeight + 14
+                    radius: height / 2
+                    color: Qt.alpha(Colors.background, 0.65)
+
+                    Txt {
+                        id: emptyText
+                        anchors.centerIn: parent
+                        text: "Пусто"
+                        color: Colors.fgVariant
+                        font.pixelSize: Config.fontSize + 6
+                    }
                 }
             }
         }
@@ -615,7 +885,7 @@ PanelWindow {
                     : Layout.stageRect(tile.foreign ? tile.gridCur : tile.realR, tile.gridCur, win.cardRect(tile.info), win.progress)
                 // Видимость: фильтр действует только в сетке; на стадии 2 плитка уезжает вместе с карточкой стола.
                 readonly property real fEff: tile.other ? win.s2 : 1 - (1 - tile.f) * win.gridAmt
-                readonly property real cardFade: (1 - win.s2) + win.s2 * Layout.cardOpacity(tile.info.workspaceId - win.cpos)
+                readonly property real cardFade: (1 - win.s2) + win.s2 * Layout.cardOpacity(win.dOf(tile.info.workspaceId))
                 readonly property bool selected: win.target === 1 && win.current === tile.sIdx
                 readonly property bool hovered: hover.containsMouse || closeArea.containsMouse
                 readonly property real labelOp: Math.max(0, win.gridAmt * 2 - 1) * tile.fEff
@@ -625,7 +895,7 @@ PanelWindow {
                 width: Math.max(0, tile.cur.w)
                 height: Math.max(0, tile.cur.h)
                 // На стадии 2 плитка лежит над карточкой своего стола (z карточки 1..5), на стадиях 0..1 — над всем.
-                z: tile.addr === win.pickedAddr ? 50 : (win.progress > 1 ? 5.5 - Math.min(4, Math.abs(tile.info.workspaceId - win.cpos)) : 10)
+                z: tile.addr === win.pickedAddr ? 50 : (win.progress > 1 ? 5.5 - Math.min(4, Math.abs(win.dOf(tile.info.workspaceId))) : 10)
                 scale: Layout.lerp(0.7, 1, tile.appear)
                 // Пока нет кадра окна, плитка проявляется вместе с переходом (на месте окна под ней и так то же самое).
                 opacity: (preview.ready ? 1 : Math.min(1, win.progress * 2)) * tile.fEff * tile.cardFade * tile.appear
@@ -724,8 +994,8 @@ PanelWindow {
                     info: tile.info
                     // На стадии 2 интерактивны только окна центрального стола; остальные пропускают клик к карточке своего стола.
                     enabled: win.target > 0 && tile.fEff > 0.5 && win.progress > 0.5
-                        && (win.target !== 2 || Math.abs(tile.info.workspaceId - win.cpos) < 0.5)
-                    canDrag: win.target === 2 && Math.abs(tile.info.workspaceId - win.cpos) < 0.5
+                        && (win.target !== 2 || Math.abs(win.dOf(tile.info.workspaceId)) < 0.5)
+                    canDrag: win.target === 2 && Math.abs(win.dOf(tile.info.workspaceId)) < 0.5
                     onHoverMoved: if (win.target === 1 && tile.sIdx >= 0) win.current = tile.sIdx
                     onActivated: win.pickCurrent(tile.info)
                 }

@@ -30,7 +30,10 @@ hl.on("hyprland.start", function()
     -- собран под Hyprland 0.56.2 вручную — после обновления hyprland пересобрать:
     -- git checkout <пин из hyprpm.toml> && make). Настройки — блок ниже; ключи плагина
     -- появляются только после загрузки, поэтому через пару секунд перечитываем конфиг.
-    hl.exec_cmd("sh -c 'test -f $HOME/.local/share/hyprland/plugins/libhyprglass.so && hyprctl plugin load $HOME/.local/share/hyprland/plugins/libhyprglass.so; test -f $HOME/.local/share/hyprland/plugins/libhyprbars.so && hyprctl plugin load $HOME/.local/share/hyprland/plugins/libhyprbars.so; sleep 2 && hyprctl reload'")
+    -- Плагин ищется сначала в ~/.local/share/hyprland/plugins (ручная сборка), затем в системных каталогах пакетов:
+    -- /usr/lib64/hyprland (Fedora, hyprland-plugin-hyprbars из COPR pm4rcin/Hyprland), /usr/lib/hyprland (Arch).
+    hl.exec_cmd("sh -c 'for p in hyprglass hyprbars; do for d in $HOME/.local/share/hyprland/plugins /usr/lib64/hyprland /usr/lib/hyprland; do "
+        .. "if test -f $d/lib$p.so; then hyprctl plugin load $d/lib$p.so; break; fi; done; done; sleep 2 && hyprctl reload'")
 
     hl.exec_cmd("systemctl --user start hyprpolkitagent.service 2>/dev/null || true")
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets,pkcs11,ssh 2>/dev/null || true")
@@ -278,6 +281,14 @@ if hl.plugin and hl.plugin.hyprbars then
     hl.window_rule({
         name = "hyprbars-floating-only",
         match = { float = false },
+        ["hyprbars:no_bar"] = true,
+    })
+
+    -- Центр управления всегда плавающий (правило zephyrine-settings ниже), но у него своя шапка с кнопкой закрытия:
+    -- в тайловом режиме заголовок hyprbars ему не нужен. В режиме плавающих окон settings.lua выключает это правило.
+    hl.window_rule({
+        name = "hyprbars-settings-tile",
+        match = { title = "^Zephyrine · (Центр управления|Настройки)$" },
         ["hyprbars:no_bar"] = true,
     })
 end
@@ -563,13 +574,12 @@ hl.window_rule({
 })
 
 -- Окно центра управления Zephyrine (FloatingWindow из Quickshell, DESIGN §2.8): плавающее,
--- по центру, стартовый размер 1040x700. Заголовок окна — "Zephyrine · Центр управления".
+-- по центру; размер задаёт само окно (запоминается в ~/.local/state/zephyrine/state.json). Заголовок — "Zephyrine · Центр управления".
 hl.window_rule({
     name  = "zephyrine-settings",
     match = { title = "^Zephyrine · (Центр управления|Настройки)$" },
 
     float  = true,
-    size   = "1040 700",
     center = true,
 })
 

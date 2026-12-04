@@ -150,12 +150,48 @@ near(ctx.carouselOffset(300, 0, 1, 5), 0, "левее стола 1 не уезж
 near(ctx.carouselOffset(-300, 0, 5, 5), 0, "правее последнего не уезжает");
 near(ctx.carouselOffset(-30, 0.5, 3, 5), 0.6, "от базы");
 near(ctx.carouselOffset(-600, 0, 3, 5, 600), 1, "своя дистанция");
-near(ctx.carouselCompensate(0.8, 1), -0.2, "компенсация +1");
 assert.strictEqual(ctx.carouselPredict({ dx: -160, ax: 160, n: 20 }), 1, "больше половины влево — следующий");
 assert.strictEqual(ctx.carouselPredict({ dx: 160, ax: 160, n: 20 }), -1, "больше половины вправо — предыдущий");
 assert.strictEqual(ctx.carouselPredict({ dx: -100, ax: 100, n: 20 }), 0, "меньше половины и медленно — отмена");
 assert.strictEqual(ctx.carouselPredict({ dx: -100, ax: 100, n: 3 }), 1, "рывок (средний шаг ≥ 30)");
 assert.strictEqual(ctx.carouselPredict(null), 0);
-near(3 + ctx.carouselCompensate(0.8, 1) , 3 + 0.8 - 1, "позиция не прыгает");
+
+// 4. Список столов карусели: занятые + текущий + один пустой после последнего занятого
+const eq = (a, b, m) => assert.deepStrictEqual(a, b, m);
+eq(ctx.wsList([1, 2, 3, 4, 5], 4), [1, 2, 3, 4, 5, 6], "занятые + пустой следующий");
+eq(ctx.wsList([1, 3], 2), [1, 2, 3, 4], "текущий пустой между занятыми");
+eq(ctx.wsList([1, 3, 3, 1], 3), [1, 3, 4], "дубли схлопываются");
+eq(ctx.wsList([1, 2], 3), [1, 2, 3], "текущий — он же пустой следующий");
+eq(ctx.wsList([2], 1), [1, 2, 3], "текущий слева от занятых");
+eq(ctx.wsList([], 1), [1], "ничего не занято: только текущий");
+eq(ctx.wsList([1, 2], 7), [1, 2, 3, 7], "текущий дальше следующего пустого");
+eq(ctx.wsList([-1, 0, 2], 2), [2, 3], "особые столы не считаются");
+assert.ok(ctx.listEqual([1, 2], [1, 2]) && !ctx.listEqual([1, 2], [1, 3]) && !ctx.listEqual([1], [1, 2]));
+assert.strictEqual(ctx.wsPos([1, 3, 4], 3), 1);
+assert.strictEqual(ctx.wsPos([1, 3, 4], 2), 0.5, "вне списка — между соседями");
+assert.strictEqual(ctx.wsPos([1, 3, 4], 9), 2, "за краем — крайняя позиция");
+assert.strictEqual(ctx.wsStep([1, 3, 4], 3, 1), 4);
+assert.strictEqual(ctx.wsStep([1, 3, 4], 3, -1), 1, "сосед по списку, а не по номеру");
+assert.strictEqual(ctx.wsStep([1, 3, 4], 4, 1), 4, "край списка");
+assert.strictEqual(ctx.wsStep([1, 3, 4], 1, -1), 1);
+// Смещение по индексу списка: в списке [1,3,4] стол 3 — позиция 1 (center = 2)
+near(ctx.carouselOffset(-150, 0, 2, 3), 0.5, "по индексу списка");
+near(ctx.carouselOffset(-600, 0, 3, 3), 0, "правее «пустого следующего» не уезжает");
+near(ctx.carouselOffset(300, 0, 1, 3), 0, "левее первого не уезжает");
+// Пересчёт при смене активного стола и списка
+let r = ctx.carouselRebase([1, 2, 3, 4], 2, [1, 2, 3, 4], 3, 0.8, 1);
+near(r.offset, -0.2, "тот же список: смещение уменьшается на шаг");
+near(r.target, 0, "цель — стол 3, он стал центром");
+// Пустой стол 2 исчез, пока карусель ехала к столу 3: картинка не прыгает, цель — тот же стол 3
+r = ctx.carouselRebase([1, 2, 3, 4], 2, [1, 3, 4], 3, 0.6, 1);
+near(r.offset, 1 + 0.6 - 1, "позиция + смещение сохраняется");
+near(r.target, 0, "цель — стол 3");
+// Список изменился без смены активного стола (слева закрыли окно, стол ушёл из списка): цель остаётся тем же столом
+r = ctx.carouselRebase([1, 2, 3, 4], 3, [1, 3, 4], 3, 0.4, 1);
+near(r.offset, 2 + 0.4 - 1, "позиция не прыгает");
+near(r.target, 1, "цель — стол 4, он по-прежнему следующий");
+r = ctx.carouselRebase([1, 2, 3], 2, [1, 2, 3], 2, -0.3, 0);
+near(r.offset, -0.3);
+near(r.target, 0);
 
 console.log("gesture-parse: OK");

@@ -131,9 +131,9 @@ function swipeTarget(st, cancelled, dist) {
 // Стол переключает сам Hyprland (gestures.workspace_swipe_distance = 300, invert), карусель лишь визуально едет за пальцами.
 var WS_DISTANCE = 300;
 
-// Смещение карусели в столах (+1 — карточка стола id+1 пришла в центр). Пальцы влево (dx < 0) — следующий стол.
-// base — смещение на начало свайпа (карусель ещё не успокоилась после прошлого), center/count — активный стол и число столов:
-// за существующие столы карусель не уезжает.
+// Смещение карусели в позициях списка столов (+1 — карточка следующего стола пришла в центр). Пальцы влево (dx < 0) — следующий.
+// base — смещение на начало свайпа (карусель ещё не успокоилась после прошлого), center — номер активной позиции списка с единицы
+// (индекс + 1), count — длина списка: за края списка (первый стол и «пустой следующий») карусель не уезжает.
 function carouselOffset(dx, base, center, count, dist) {
     const d = dist > 0 ? dist : WS_DISTANCE;
     const lo = Math.max(-1, 1 - center);
@@ -141,9 +141,60 @@ function carouselOffset(dx, base, center, count, dist) {
     return clamp((base || 0) - dx / d, Math.min(lo, 0), Math.max(hi, 0));
 }
 
-// Активный стол сменился на k: смещение уменьшается на k, чтобы центр + смещение (то, что на экране) не прыгнул.
-function carouselCompensate(offset, k) {
-    return offset - k;
+// --- Список столов карусели ---
+// Карусель показывает занятые столы монитора, текущий стол (даже пустой) и один пустой — следующий после последнего занятого
+// (так же ведёт себя Hyprland: пустые столы удаляет, свайп вправо за последний создаёт новый). Позиция — индекс в этом списке.
+function wsList(occupied, active) {
+    const set = {};
+    let max = 0;
+    for (const id of (occupied || [])) {
+        if (id > 0) {
+            set[id] = true;
+            max = Math.max(max, id);
+        }
+    }
+    if (active > 0)
+        set[active] = true;
+    set[max + 1] = true;
+    return Object.keys(set).map(Number).sort((a, b) => a - b);
+}
+
+function listEqual(a, b) {
+    if (a.length !== b.length)
+        return false;
+    for (let i = 0; i < a.length; i++)
+        if (a[i] !== b[i])
+            return false;
+    return true;
+}
+
+// Позиция стола в списке: индекс; для стола вне списка — между соседями (0.5 до следующего), в пределах списка.
+function wsPos(list, id) {
+    const i = list.indexOf(id);
+    if (i >= 0)
+        return i;
+    let n = 0;
+    while (n < list.length && list[n] < id)
+        n++;
+    return clamp(n - 0.5, 0, Math.max(0, list.length - 1));
+}
+
+// Сосед стола по списку (delta = ±1): тот же стол на краю списка.
+function wsStep(list, id, delta) {
+    if (list.length === 0)
+        return id;
+    const i = clamp(Math.round(wsPos(list, id)) + delta, 0, list.length - 1);
+    return list[i];
+}
+
+// Список и/или активный стол изменились (oldList/oldActive -> newList/newActive): пересчёт смещения карусели и цели доезда
+// (оба — в позициях относительно активного стола). Смещение сохраняет положение карусели в числах (позиция + смещение не
+// прыгает; карточки, чьи индексы сдвинулись, доезжают сами), цель — тот же стол по номеру, а не по индексу.
+function carouselRebase(oldList, oldActive, newList, newActive, offset, target) {
+    const oldPos = wsPos(oldList, oldActive);
+    const newPos = wsPos(newList, newActive);
+    const id = oldList.length > 0 ? oldList[clamp(Math.round(oldPos + (target || 0)), 0, oldList.length - 1)] : newActive;
+    return { offset: oldPos + (offset || 0) - newPos, target: wsPos(newList, id) - newPos };
 }
 
 // Решение Hyprland по окончании свайпа столов (те же правила, что gestures.workspace_swipe_*: cancel_ratio 0.5, min_speed_to_force 30):

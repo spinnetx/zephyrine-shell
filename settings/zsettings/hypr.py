@@ -210,12 +210,16 @@ def emit(values, ctx, paths=None):
         lines.append("-- Режим окон: плавающие окна (hypr.windowMode). Заголовки hyprbars всегда включены")
         lines.append('hl.window_rule({ name = "default-floating-mode", match = { class = ".*" }, float = true, enabled = true })')
         lines.append('hl.window_rule({ name = "hyprbars-floating-only", enabled = false })')
+        lines.append('hl.window_rule({ name = "hyprbars-settings-tile", enabled = false })')
     else:
         lines.append("-- Режим окон: тайловый (hypr.windowMode). Заголовки hyprbars только у плавающих окон")
         lines.append('hl.window_rule({ name = "default-floating-mode", enabled = false })')
         # Поле hyprbars:no_bar существует только при загруженном плагине hyprbars; без него Hyprland
         # отвергает правило (configerrors) и весь settings.lua откатывается.
         lines.append('if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-floating-only", match = { float = false }, ["hyprbars:no_bar"] = true, enabled = true }) end')
+        # Центр управления всегда плавающий, но в тайловом режиме — без заголовка (своя шапка окна).
+        lines.append('if hl.plugin and hl.plugin.hyprbars then hl.window_rule({ name = "hyprbars-settings-tile", '
+                     'match = { title = "^Zephyrine · (Центр управления|Настройки)$" }, ["hyprbars:no_bar"] = true, enabled = true }) end')
     monitors_list = values.get("display.monitors") or []
     if monitors_list:
         lines.append("-- Мониторы (display.monitors)")

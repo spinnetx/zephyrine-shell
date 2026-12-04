@@ -53,11 +53,11 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaises(model.ValidationError):
             self.s.validate("bar.position", "middle")
 
-    def test_catalog_matches_bar_qml(self):
-        with open(os.path.join(REAL_ROOT, "quickshell", "Bar.qml"), encoding="utf-8") as f:
+    def test_catalog_matches_bar_content_qml(self):
+        with open(os.path.join(REAL_ROOT, "quickshell", "BarContent.qml"), encoding="utf-8") as f:
             qml = f.read()
         if "registry" not in qml:
-            self.skipTest("реестр в Bar.qml ещё не добавлен")
+            self.skipTest("реестр в BarContent.qml ещё не добавлен")
         for i in barlayout.IDS:
             self.assertIn(i + ":", qml, i)
 

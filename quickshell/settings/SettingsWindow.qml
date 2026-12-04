@@ -11,6 +11,8 @@ import "../components"
 // (settings/patches/hyprland-settings.patch).
 // Клавиатура: Ctrl+1…4 — раздел, Ctrl+Tab / Ctrl+Shift+Tab — следующий/предыдущий, Esc — закрыть
 // (открытый выпадающий список сам перехватывает Esc раньше окна).
+// Размер запоминается в Persist (state.json): восстанавливается при создании (до показа), при изменении
+// сохраняется с дебаунсом 500 мс, а при уничтожении окна (LazyLoader) — сразу.
 FloatingWindow {
     id: win
 
@@ -27,12 +29,59 @@ FloatingWindow {
         return 0;
     }
 
+    readonly property int defaultWidth: 1040
+    readonly property int defaultHeight: 700
+    readonly property size minSize: Qt.size(860, 560)
+
+    // Наибольший экран (логические px): восстановленный размер не должен выходить за него.
+    function screenMax(prop) {
+        const vals = Quickshell.screens.map(s => s[prop]);
+        return Math.max(0, ...vals) || 4096;
+    }
+    // Сохранённое значение (0 — не запоминалось) или дефолт, в пределах [min, экран].
+    function restoredSize(saved, def, min, max) {
+        return Math.max(min, Math.min(saved > 0 ? saved : def, max));
+    }
+
     title: "Zephyrine · Центр управления"
-    visible: true
-    implicitWidth: 1040
-    implicitHeight: 700
-    minimumSize: Qt.size(860, 560)
+    // Показываем только когда прочитан state.json (Persist — ленивый синглтон): иначе окно мелькнёт
+    // с дефолтным размером и «прыгнет» к сохранённому.
+    visible: Persist.ready
+    implicitWidth: restoredSize(Persist.settingsWidth, defaultWidth, minSize.width, screenMax("width"))
+    implicitHeight: restoredSize(Persist.settingsHeight, defaultHeight, minSize.height, screenMax("height"))
+    minimumSize: minSize
     color: Qt.alpha(Colors.background, Config.barAlpha)
+
+    // --- Запоминание размера ---
+    // Последние значения, которые ещё не записаны в Persist (нужны и при уничтожении окна).
+    property int pendingWidth: 0
+    property int pendingHeight: 0
+
+    function rememberSize() {
+        pendingWidth = Math.round(win.width);
+        pendingHeight = Math.round(win.height);
+        sizeSaveTimer.restart();
+    }
+
+    function flushSize() {
+        sizeSaveTimer.stop();
+        if (pendingWidth <= 0 || pendingHeight <= 0)
+            return;
+        if (pendingWidth !== Persist.settingsWidth || pendingHeight !== Persist.settingsHeight)
+            Persist.saveSettingsSize(pendingWidth, pendingHeight);
+    }
+
+    onWidthChanged: rememberSize()
+    onHeightChanged: rememberSize()
+
+    Timer {
+        id: sizeSaveTimer
+        interval: 500
+        onTriggered: win.flushSize()
+    }
+
+    // Окно уничтожается LazyLoader'ом при закрытии: дописываем несохранённый размер.
+    Component.onDestruction: flushSize()
 
     onClosed: Overlays.closeSettings()
 

@@ -154,22 +154,28 @@ class WindowNavTests(unittest.TestCase):
         gp = read("quickshell", "services", "gesture-parse.js")
         ov = read("quickshell", "windows", "Overview.qml")
         for ident in ("property bool gestureCarousel", "property real gestureCarouselOffset", "carouselWaitMs: 350",
-                      "GP.carouselOffset(", "GP.carouselCompensate(", "carouselAnim",
+                      "GP.carouselOffset(", "GP.carouselRebase(", "carouselAnim",
                       "GP.carouselPredict(sw)", "_carouselTarget"):
             self.assertIn(ident, nav)
-        for fn in ("function carouselOffset(", "function carouselCompensate(", "function carouselPredict("):
+        for fn in ("function carouselOffset(", "function carouselRebase(", "function carouselPredict(",
+                   "function wsList(", "function wsPos(", "function wsStep("):
             self.assertIn(fn, gp)
         # только стадия 2 с открытым обзором; стол сам не переключаем
         upd = nav[nav.index("function carouselUpdate()"):]
         upd = upd[:upd.index("function carouselEnd(")]
         self.assertIn("targetStage() !== 2", upd)
         self.assertNotIn("switchWorkspace", nav[nav.index("function carouselUpdate()"):nav.index("function swipeEnd(")])
-        # смена стола по workspacev2 вычитается из смещения до смены activeWorkspaceId
+        # смена стола по workspacev2 и смена списка столов пересчитывают смещение (refreshList -> carouselRebase), без скачка
         fw = nav[nav.index("function followWorkspace("):]
         fw = fw[:fw.index("\n    }\n")]
-        self.assertLess(fw.index("carouselCompensate("), fw.index("activeWorkspaceId = id"))
-        # окно обзора: прямое следование без Behavior
-        self.assertIn("WindowNav.gestureCarousel ? win.centerId + WindowNav.gestureCarouselOffset", ov)
+        self.assertIn("activeWorkspaceId = id", fw)
+        self.assertIn("onActiveWorkspaceIdChanged: refreshList()", nav)
+        rl = nav[nav.index("function refreshList()"):]
+        rl = rl[:rl.index("\n    }\n")]
+        self.assertIn("GP.carouselRebase(", rl)
+        self.assertIn("carouselGo(", rl)
+        # окно обзора: прямое следование без Behavior, позиция — индекс в списке столов
+        self.assertIn("WindowNav.gestureCarousel ? WindowNav.activeIdx + WindowNav.gestureCarouselOffset", ov)
         self.assertIn("enabled: !WindowNav.gestureCarousel", ov)
 
     def test_overview_tiles_independent_of_active_workspace(self):
@@ -182,9 +188,51 @@ class WindowNavTests(unittest.TestCase):
         self.assertNotIn("activeWs", sync)
         self.assertIn(".sort()", sync)
         # окна рисуют только общие плитки: карточки столов превью не создают
-        card = ov[ov.index("// Карточки столов"):ov.index("// Плитки окон")]
+        card = ov[ov.index("// Карточки столов"):ov.index("// Плитки окон: одни и те же")]
         self.assertNotIn("WindowPreview", card)
         self.assertIn("readonly property bool other:", ov)
+
+    def test_carousel_lists_occupied_workspaces_only(self):
+        nav = read("quickshell", "services", "WindowNav.qml")
+        ov = read("quickshell", "windows", "Overview.qml")
+        # список столов (занятые + текущий + один пустой) считает WindowNav, карусель живёт по индексу в нём
+        self.assertIn("property var wsList", nav)
+        self.assertIn("GP.wsList(", nav)
+        self.assertNotIn("Config.workspaceCount", nav)
+        self.assertNotIn("workspaceCount", ov)
+        self.assertIn("GP.wsStep(win.wsList, win.wantWs, delta)", ov)
+        # карточки: стабильный Repeater по номерам, позиция (slot) анимируется; номера на карточках не рисуются
+        card = ov[ov.index("// Карточки столов"):ov.index("// Плитки окон: одни и те же")]
+        self.assertIn("id: cardRep", card)
+        self.assertIn("Behavior on slot", card)
+        self.assertNotIn("text: card.wsId", card)
+        self.assertNotIn("WindowPreview", card)
+        # обои и копия панели на карточке (один экземпляр BarContent, копии через ShaderEffectSource)
+        self.assertIn("wallpaper-desktop", card)
+        self.assertIn("ShaderEffectSource", card)
+        self.assertIn("BarContent {", ov)
+        self.assertEqual(ov.count("BarContent {"), 1)
+        # плитки окон по-прежнему не зависят от списка столов
+        sync = ov[ov.index("function syncTiles()"):]
+        sync = sync[:sync.index("\n    }\n")]
+        self.assertNotIn("wsList", sync)
+        # полоса миниатюр: только стадия 2, клик переключает стол
+        strip = ov[ov.index("// Полоса миниатюр"):ov.index("// Панель для карточек")]
+        self.assertIn("opacity: win.s2", strip)
+        self.assertIn("win.goTo(th.wsId)", strip)
+        self.assertNotIn("ScreencopyView", strip)
+        goto = ov[ov.index("function goTo("):]
+        goto = goto[:goto.index("\n    }\n")]
+        self.assertIn("WindowNav.switchWorkspace(id)", goto)
+
+    def test_bar_content_shared_with_bar_window(self):
+        bar = read("quickshell", "Bar.qml")
+        content = read("quickshell", "BarContent.qml")
+        self.assertIn("BarContent {", bar)
+        self.assertNotIn("readonly property var registry", bar)
+        self.assertIn("readonly property var registry", content)
+        self.assertNotIn("PanelWindow", content)
+        self.assertIn("BarContent BarContent.qml", read("quickshell", "qmldir"))
 
     def test_overview_windows_option(self):
         s = schema()
