@@ -154,9 +154,10 @@ class WindowNavTests(unittest.TestCase):
         gp = read("quickshell", "services", "gesture-parse.js")
         ov = read("quickshell", "windows", "Overview.qml")
         for ident in ("property bool gestureCarousel", "property real gestureCarouselOffset", "carouselWaitMs: 350",
-                      "GP.carouselOffset(", "GP.carouselCompensate(", "carouselAnim"):
+                      "GP.carouselOffset(", "GP.carouselCompensate(", "carouselAnim",
+                      "GP.carouselPredict(sw)", "_carouselTarget"):
             self.assertIn(ident, nav)
-        for fn in ("function carouselOffset(", "function carouselCompensate("):
+        for fn in ("function carouselOffset(", "function carouselCompensate(", "function carouselPredict("):
             self.assertIn(fn, gp)
         # только стадия 2 с открытым обзором; стол сам не переключаем
         upd = nav[nav.index("function carouselUpdate()"):]
@@ -170,6 +171,20 @@ class WindowNavTests(unittest.TestCase):
         # окно обзора: прямое следование без Behavior
         self.assertIn("WindowNav.gestureCarousel ? win.centerId + WindowNav.gestureCarouselOffset", ov)
         self.assertIn("enabled: !WindowNav.gestureCarousel", ov)
+
+    def test_overview_tiles_independent_of_active_workspace(self):
+        ov = read("quickshell", "windows", "Overview.qml")
+        # модель плиток — стабильный список адресов, не зависящий от активного стола и порядка MRU
+        self.assertIn("model: win.tileAddrs", ov)
+        self.assertNotIn("model: win.stageWindows", ov)
+        sync = ov[ov.index("function syncTiles()"):]
+        sync = sync[:sync.index("\n    }\n")]
+        self.assertNotIn("activeWs", sync)
+        self.assertIn(".sort()", sync)
+        # окна рисуют только общие плитки: карточки столов превью не создают
+        card = ov[ov.index("// Карточки столов"):ov.index("// Плитки окон")]
+        self.assertNotIn("WindowPreview", card)
+        self.assertIn("readonly property bool other:", ov)
 
     def test_overview_windows_option(self):
         s = schema()

@@ -50,6 +50,8 @@ Singleton {
     // Пальцы отпущены (смещение держится до решения Hyprland или возвращается к 0).
     property bool _carouselHeld: false
     property real _carouselBase: 0
+    // Куда едет карусель после отпускания пальцев (предсказанное решение Hyprland, в столах от активного).
+    property real _carouselTarget: 0
     // Сколько ждать смены стола после отпускания, прежде чем считать свайп отменённым Hyprland (мс).
     readonly property int carouselWaitMs: 350
     // Жесты без живого трекинга: один свайп — не больше одного шага; после принятого жеста остальные игнорируются это время (мс).
@@ -442,22 +444,35 @@ Singleton {
         gestureCarouselOffset = GP.carouselOffset(_sw.dx, _carouselBase, activeWorkspaceId, Config.workspaceCount);
     }
 
-    // Пальцы отпущены: ждём решения Hyprland (workspacev2), без него за carouselWaitMs — возврат; отмена — возврат сразу.
-    function carouselEnd(cancelled) {
+    // Пальцы отпущены: карусель сразу едет к столу, который выберет Hyprland (GP.carouselPredict — его правила), не дожидаясь
+    // workspacev2. Событие потом лишь сдвигает отсчёт (followWorkspace); не пришло за carouselWaitMs после доезда — возврат к 0.
+    function carouselEnd(sw, cancelled) {
         _carouselHeld = true;
-        if (cancelled)
-            carouselRelease();
+        const step = cancelled ? 0 : GP.carouselPredict(sw);
+        carouselGo(step === 0 ? 0 : GP.carouselOffset(-step * GP.WS_DISTANCE, _carouselBase, activeWorkspaceId, Config.workspaceCount));
+    }
+
+    function carouselGo(target) {
+        _carouselTarget = target;
+        carouselWait.stop();
+        carouselAnim.stop();
+        if (Math.abs(gestureCarouselOffset - target) < 0.001) {
+            carouselArrived();
+            return;
+        }
+        carouselAnim.to = target;
+        carouselAnim.start();
+    }
+
+    function carouselArrived() {
+        if (Math.abs(_carouselTarget) < 0.001)
+            carouselReset();
         else
             carouselWait.restart();
     }
 
     function carouselRelease() {
-        carouselWait.stop();
-        carouselAnim.stop();
-        if (Math.abs(gestureCarouselOffset) < 0.001)
-            carouselReset();
-        else
-            carouselAnim.start();
+        carouselGo(0);
     }
 
     // Мгновенный сброс (обзор закрыт, свайп прерван, анимация возврата закончилась).
@@ -472,24 +487,23 @@ Singleton {
     Timer {
         id: carouselWait
         interval: root.carouselWaitMs
-        onTriggered: root.carouselRelease()
+        onTriggered: root.carouselGo(0)
     }
 
     NumberAnimation {
         id: carouselAnim
         target: root
         property: "gestureCarouselOffset"
-        to: 0
         duration: Config.animMs
         easing.type: Config.animEasing
-        onFinished: root.carouselReset()
+        onFinished: root.carouselArrived()
     }
 
     function swipeEnd(cancelled) {
         const sw = _sw;
         _sw = null;
         if (sw && sw.dir === -1 && gestureCarousel) {
-            carouselEnd(cancelled);
+            carouselEnd(sw, cancelled);
             return;
         }
         if (!sw || !gestureActive)
@@ -561,9 +575,11 @@ Singleton {
             carouselAnim.stop();
             gestureCarouselOffset = GP.carouselCompensate(gestureCarouselOffset, k);
             _carouselBase = GP.carouselCompensate(_carouselBase, k);
+            _carouselTarget = GP.carouselCompensate(_carouselTarget, k);
             activeWorkspaceId = id;
+            // Пальцы отпущены: доезжаем к той же цели в новом отсчёте (обычно 0); пальцы на тачпаде — карусель и дальше за ними.
             if (_carouselHeld || running)
-                carouselRelease();
+                carouselGo(_carouselHeld ? _carouselTarget : 0);
             return;
         }
         activeWorkspaceId = id;

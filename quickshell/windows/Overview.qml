@@ -85,9 +85,26 @@ PanelWindow {
     // одно развёрнутое окно — заметная миниатюра по центру, а не копия настоящего окна.
     readonly property bool allMode: Config.overviewWindows === "all"
     readonly property real tileFrac: 0.65
+    // Плитки окон: стабильная модель Repeater-а — отсортированные адреса окон обычных столов монитора. Не зависит от активного стола
+    // и порядка MRU, пересобирается только когда окна появляются/исчезают (иначе пересоздаются все ScreencopyView и превью мигают).
+    property var tileAddrs: []
+    property var winByAddr: ({})
+    readonly property var tileInfos: WindowNav.allWindows.filter(w => !win.screen || w.monitor === win.screen.name)
+
+    function syncTiles() {
+        const m = Object.assign({}, win.winByAddr);
+        for (const w of win.tileInfos)
+            m[w.address] = w;
+        win.winByAddr = m;
+        const addrs = win.tileInfos.map(w => w.address).sort();
+        if (addrs.join("|") !== win.tileAddrs.join("|"))
+            win.tileAddrs = addrs;
+    }
+    onTileInfosChanged: win.syncTiles()
+
     readonly property var stageWindows: allMode
-        ? Layout.sortByWorkspace(WindowNav.allWindows.filter(w => !win.screen || w.monitor === win.screen.name))
-        : WindowNav.allWindows.filter(w => w.workspaceId === win.activeWs)
+        ? Layout.sortByWorkspace(win.tileInfos)
+        : win.tileInfos.filter(w => w.workspaceId === win.activeWs)
     readonly property var shown: Layout.filterWindows(stageWindows, query)
     readonly property var result: Layout.layoutWindows(
         shown.map(w => ({ w: w.size ? w.size[0] : 0, h: w.size ? w.size[1] : 0 })),
@@ -174,6 +191,7 @@ PanelWindow {
     }
 
     Component.onCompleted: {
+        win.syncTiles();
         input.forceActiveFocus();
         win.current = win.homeIndex();
         // Старт анимации после создания окна, иначе Behavior не сработает на первое значение.
@@ -502,7 +520,7 @@ PanelWindow {
             font.pixelSize: Config.fontSize + 4
         }
 
-        // Карточки столов (стадия 2); окна текущего стола рисуют общие плитки ниже.
+        // Карточки столов (стадия 2): только фон, номер и «Пусто»; окна всех столов рисуют общие плитки ниже.
         Repeater {
             model: win.count
 
@@ -511,9 +529,7 @@ PanelWindow {
                 required property int index
                 readonly property int wsId: card.index + 1
                 readonly property real d: card.wsId - win.cpos
-                readonly property bool isActive: card.wsId === win.activeWs
-                readonly property var wins: WindowNav.allWindows.filter(w => w.workspaceId === card.wsId)
-                readonly property real k: card.width / win.monW
+                readonly property bool empty: !win.tileInfos.some(w => w.workspaceId === card.wsId)
 
                 width: win.cardW
                 height: win.cardH
@@ -553,75 +569,33 @@ PanelWindow {
 
                 Txt {
                     anchors.centerIn: parent
-                    visible: card.wins.length === 0
+                    visible: card.empty
                     text: "Пусто"
                     color: Colors.fgVariant
                     font.pixelSize: Config.fontSize + 6
-                }
-
-                // Окна чужих столов по их положению на мониторе.
-                Repeater {
-                    // В режиме «все столы» окна чужих столов рисуют общие плитки ниже.
-                    model: (card.visible && !card.isActive && !win.allMode) ? card.wins : []
-
-                    delegate: Item {
-                        id: thumb
-                        required property var modelData
-                        readonly property bool dragged: win.dragWin !== null && win.dragWin.address === thumb.modelData.address
-
-                        x: (thumb.modelData.at[0] - win.monX) * card.k
-                        y: (thumb.modelData.at[1] - win.monY) * card.k
-                        width: thumb.modelData.size[0] * card.k
-                        height: thumb.modelData.size[1] * card.k
-                        opacity: thumb.dragged ? 0.3 : 1
-
-                        WindowPreview {
-                            anchors.fill: parent
-                            radius: 6
-                            toplevel: thumb.modelData.toplevel
-                            icon: thumb.modelData.icon
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 6
-                            color: "transparent"
-                            border.width: thumbArea.containsMouse && thumbArea.enabled ? 2 : 1
-                            border.color: thumbArea.containsMouse && thumbArea.enabled ? Colors.primary : Qt.alpha(Colors.outline, 0.4)
-                        }
-
-                        ThumbArea {
-                            id: thumbArea
-                            anchors.fill: parent
-                            ov: win
-                            info: thumb.modelData
-                            enabled: win.target === 2 && Math.abs(card.d) < 0.5
-                            canDrag: true
-                            // Другой стол: фокус переключит стол, плитки на экран не вернутся — закрываем затуханием.
-                            onActivated: {
-                                WindowNav.focusWindow(thumb.modelData.address);
-                                win.fadeClose();
-                            }
-                        }
-                    }
                 }
             }
         }
 
         // Плитки окон: одни и те же на всех стадиях.
         Repeater {
-            model: win.stageWindows
+            model: win.tileAddrs
 
             delegate: Item {
                 id: tile
-                required property var modelData
+                required property string modelData
+                readonly property string addr: tile.modelData
+                // Актуальные данные окна: делегат живёт, пока окно существует, а его стол/положение/порядок меняются на лету.
+                readonly property var info: win.winByAddr[tile.addr]
                 // Сравнение по адресу: modelData у делегата — копия объекта из массива, идентичность не сохраняется.
-                readonly property int sIdx: win.shown.findIndex(w => w.address === tile.modelData.address)
+                readonly property int sIdx: win.shown.findIndex(w => w.address === tile.addr)
                 readonly property bool inGrid: tile.sIdx >= 0
-                readonly property var realR: win.realRect(tile.modelData)
+                readonly property var realR: win.realRect(tile.info)
                 // Окно другого стола (режим «все столы»): на стадии 0 его нет — ячейка сетки служит и «реальным» местом,
                 // плитка проявляется (прозрачность + масштаб из центра ячейки).
-                readonly property bool foreign: win.allMode && tile.modelData.workspaceId !== win.activeWs
+                readonly property bool foreign: win.allMode && tile.info.workspaceId !== win.activeWs
+                // Режим «текущий стол»: окна других столов до стадии 2 невидимы, на 1→2 проявляются сразу в своих карточках.
+                readonly property bool other: !win.allMode && tile.info.workspaceId !== win.activeWs
                 readonly property real appear: tile.foreign ? Math.min(1, win.progress) : 1
                 // Целевой прямоугольник сетки; окно, отфильтрованное поиском, остаётся на месте и гаснет.
                 readonly property var gridT: tile.inGrid ? win.gridRect(tile.sIdx) : tile.realR
@@ -637,11 +611,11 @@ PanelWindow {
                 Behavior on f { enabled: win.ready; NumberAnimation { duration: Config.animMs; easing.type: Config.animEasing } }
 
                 readonly property var gridCur: ({ x: tile.gx, y: tile.gy, w: tile.gw, h: tile.gh })
-                readonly property var cur: Layout.stageRect(tile.foreign ? tile.gridCur : tile.realR, tile.gridCur,
-                                                            win.cardRect(tile.modelData), win.progress)
+                readonly property var cur: tile.other ? win.cardRect(tile.info)
+                    : Layout.stageRect(tile.foreign ? tile.gridCur : tile.realR, tile.gridCur, win.cardRect(tile.info), win.progress)
                 // Видимость: фильтр действует только в сетке; на стадии 2 плитка уезжает вместе с карточкой стола.
-                readonly property real fEff: 1 - (1 - tile.f) * win.gridAmt
-                readonly property real cardFade: (1 - win.s2) + win.s2 * Layout.cardOpacity(tile.modelData.workspaceId - win.cpos)
+                readonly property real fEff: tile.other ? win.s2 : 1 - (1 - tile.f) * win.gridAmt
+                readonly property real cardFade: (1 - win.s2) + win.s2 * Layout.cardOpacity(tile.info.workspaceId - win.cpos)
                 readonly property bool selected: win.target === 1 && win.current === tile.sIdx
                 readonly property bool hovered: hover.containsMouse || closeArea.containsMouse
                 readonly property real labelOp: Math.max(0, win.gridAmt * 2 - 1) * tile.fEff
@@ -650,7 +624,8 @@ PanelWindow {
                 y: tile.cur.y
                 width: Math.max(0, tile.cur.w)
                 height: Math.max(0, tile.cur.h)
-                z: tile.modelData.address === win.pickedAddr ? 50 : 10
+                // На стадии 2 плитка лежит над карточкой своего стола (z карточки 1..5), на стадиях 0..1 — над всем.
+                z: tile.addr === win.pickedAddr ? 50 : (win.progress > 1 ? 5.5 - Math.min(4, Math.abs(tile.info.workspaceId - win.cpos)) : 10)
                 scale: Layout.lerp(0.7, 1, tile.appear)
                 // Пока нет кадра окна, плитка проявляется вместе с переходом (на месте окна под ней и так то же самое).
                 opacity: (preview.ready ? 1 : Math.min(1, win.progress * 2)) * tile.fEff * tile.cardFade * tile.appear
@@ -679,8 +654,8 @@ PanelWindow {
                     id: preview
                     anchors.fill: parent
                     radius: Layout.lerp(10, 6, win.s2)
-                    toplevel: tile.modelData.toplevel
-                    icon: tile.modelData.icon
+                    toplevel: tile.info.toplevel
+                    icon: tile.info.icon
                 }
 
                 // Рамка плитки (в сетке и на карточке; на стадии 0 её нет — окно выглядит как на столе).
@@ -709,7 +684,7 @@ PanelWindow {
                     Txt {
                         id: badgeText
                         anchors.centerIn: parent
-                        text: tile.modelData.workspaceId
+                        text: tile.info.workspaceId
                         font.bold: true
                         color: tile.foreign ? Colors.fg : Colors.primaryText
                         font.pixelSize: Config.fontSize
@@ -730,13 +705,13 @@ PanelWindow {
                         width: 20
                         height: 20
                         sourceSize: Qt.size(40, 40)
-                        source: tile.modelData.icon
+                        source: tile.info.icon
                         asynchronous: true
                         fillMode: Image.PreserveAspectFit
                     }
                     Txt {
                         width: Math.min(implicitWidth, tile.width - 26)
-                        text: tile.modelData.title
+                        text: tile.info.title
                         elide: Text.ElideRight
                         font.pixelSize: Config.fontSize - 1
                     }
@@ -746,13 +721,13 @@ PanelWindow {
                     id: hover
                     anchors.fill: parent
                     ov: win
-                    info: tile.modelData
+                    info: tile.info
                     // На стадии 2 интерактивны только окна центрального стола; остальные пропускают клик к карточке своего стола.
                     enabled: win.target > 0 && tile.fEff > 0.5 && win.progress > 0.5
-                        && (win.target !== 2 || Math.abs(tile.modelData.workspaceId - win.cpos) < 0.5)
-                    canDrag: win.target === 2 && Math.abs(tile.modelData.workspaceId - win.cpos) < 0.5
+                        && (win.target !== 2 || Math.abs(tile.info.workspaceId - win.cpos) < 0.5)
+                    canDrag: win.target === 2 && Math.abs(tile.info.workspaceId - win.cpos) < 0.5
                     onHoverMoved: if (win.target === 1 && tile.sIdx >= 0) win.current = tile.sIdx
-                    onActivated: win.pickCurrent(tile.modelData)
+                    onActivated: win.pickCurrent(tile.info)
                 }
 
                 // Кнопка закрытия окна (стадия 1).
@@ -778,7 +753,7 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: WindowNav.closeWindow(tile.modelData.address)
+                        onClicked: WindowNav.closeWindow(tile.addr)
                     }
                 }
             }

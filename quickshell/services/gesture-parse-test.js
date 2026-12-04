@@ -151,6 +151,11 @@ near(ctx.carouselOffset(-300, 0, 5, 5), 0, "правее последнего н
 near(ctx.carouselOffset(-30, 0.5, 3, 5), 0.6, "от базы");
 near(ctx.carouselOffset(-600, 0, 3, 5, 600), 1, "своя дистанция");
 near(ctx.carouselCompensate(0.8, 1), -0.2, "компенсация +1");
+assert.strictEqual(ctx.carouselPredict({ dx: -160, ax: 160, n: 20 }), 1, "больше половины влево — следующий");
+assert.strictEqual(ctx.carouselPredict({ dx: 160, ax: 160, n: 20 }), -1, "больше половины вправо — предыдущий");
+assert.strictEqual(ctx.carouselPredict({ dx: -100, ax: 100, n: 20 }), 0, "меньше половины и медленно — отмена");
+assert.strictEqual(ctx.carouselPredict({ dx: -100, ax: 100, n: 3 }), 1, "рывок (средний шаг ≥ 30)");
+assert.strictEqual(ctx.carouselPredict(null), 0);
 near(3 + ctx.carouselCompensate(0.8, 1) , 3 + 0.8 - 1, "позиция не прыгает");
 
 console.log("gesture-parse: OK");

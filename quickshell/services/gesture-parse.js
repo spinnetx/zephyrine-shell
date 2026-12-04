@@ -67,13 +67,16 @@ function clamp(v, lo, hi) {
 // Состояние свайпа. s0 — целевая стадия обзора на начало (0..2), p0 — реальный прогресс на экране на начало (если обзор
 // уже едет к цели, плитки не должны прыгать).
 function swipeStart(s0, p0) {
-    return { s0: s0, p0: p0 === undefined ? s0 : p0, dx: 0, dy: 0, dir: 0, samples: [] };
+    return { s0: s0, p0: p0 === undefined ? s0 : p0, dx: 0, dy: 0, dir: 0, samples: [], ax: 0, n: 0 };
 }
 
 // Новое смещение пальцев. dir: 0 — ещё не ясно, 1 — вертикальный, -1 — горизонтальный (им занят сам Hyprland: переключение стола).
 function swipeFeed(st, dx, dy, t) {
     st.dx += dx;
     st.dy += dy;
+    // Средний модуль шага по горизонтали — так Hyprland считает «скорость» свайпа столов (workspace_swipe_min_speed_to_force).
+    st.ax += Math.abs(dx);
+    st.n += 1;
     st.samples.push({ t: t, dy: dy });
     // Для рывка нужны только последние ~FLICK_WINDOW_MS.
     while (st.samples.length > 2 && t - st.samples[0].t > FLICK_WINDOW_MS * 2)
@@ -141,4 +144,21 @@ function carouselOffset(dx, base, center, count, dist) {
 // Активный стол сменился на k: смещение уменьшается на k, чтобы центр + смещение (то, что на экране) не прыгнул.
 function carouselCompensate(offset, k) {
     return offset - k;
+}
+
+// Решение Hyprland по окончании свайпа столов (те же правила, что gestures.workspace_swipe_*: cancel_ratio 0.5, min_speed_to_force 30):
+// сдвиг ≥ половины дистанции или средний шаг ≥ 30 — переключение на соседний стол, иначе отмена. Возвращает шаг карусели:
+// +1 — следующий стол (пальцы влево, dx < 0, workspace_swipe_invert), -1 — предыдущий, 0 — остаёмся. Карусель едет к нему сразу,
+// не дожидаясь события workspacev2 (иначе на отпускании пальцев она замирает до решения Hyprland).
+var WS_CANCEL_RATIO = 0.5;
+var WS_FORCE_SPEED = 30;
+
+function carouselPredict(st, dist) {
+    const d = dist > 0 ? dist : WS_DISTANCE;
+    if (!st || Math.abs(st.dx) < 1)
+        return 0;
+    const avg = st.n > 0 ? st.ax / st.n : 0;
+    if (Math.abs(st.dx) / d >= WS_CANCEL_RATIO || avg >= WS_FORCE_SPEED)
+        return st.dx < 0 ? 1 : -1;
+    return 0;
 }
